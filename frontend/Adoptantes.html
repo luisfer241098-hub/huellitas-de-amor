@@ -7,12 +7,11 @@
     <title>Adoptantes | Huellitas de amor</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap">
-    <link rel="stylesheet" href="Adopcion.css">
-    
+    <link rel="stylesheet" href="adopcion.css">
+
     <!-- Cargar Vue.js 3 desde archivo local con defer -->
     <script src="vue.global.js" defer></script>
     <script src="scripts.js" defer></script>
-
 </head>
 <body id="top">
 
@@ -44,7 +43,7 @@
                     🌐 <strong>Sede de Enlace:</strong> {{ centroInfo.nombreCentro }} — <em>{{ centroInfo.estadoSistema }}</em> (Horario: {{ centroInfo.horario }})
                 </p>
                 <p style="margin: 0; font-size: 0.95rem; color: #666;" v-else>
-                    🌐 Conectando con el servidor backend en <code>http://localhost:3000</code>...
+                    🌐 Conectando con el servidor backend en <code>https://huellitas-de-amor-3nze.onrender.com/api</code>...
                 </p>
             </div>
         </div>
@@ -111,7 +110,7 @@
                         <span :class="['estado', m.estado]">{{ capitalizar(m.estado) }}</span>
                         <p>{{ capitalizar(m.especie) }} · {{ m.edad }} · {{ capitalizar(m.tamano) }}</p>
                         <p>{{ m.centro }} ({{ m.ciudad }})</p>
-                        
+
                         <!-- Botones de acción en cada tarjeta -->
                         <div style="display: flex; flex-direction: column; gap: 6px; margin-top: auto;">
                             <button type="button" class="boton" @click="seleccionarMascota(m)">Ver más / Adoptar</button>
@@ -186,7 +185,7 @@
         <div class="contenedor">
             <h2>Solicitud de Adopción</h2>
             <div class="grid-2">
-                
+
                 <!-- Ficha informativa dinámica -->
                 <div class="ficha" v-if="mascotaSeleccionada">
                     <div class="foto" aria-hidden="true">{{ mascotaSeleccionada.emoji }}</div>
@@ -242,6 +241,46 @@
                         {{ alertaSolicitud.mensaje }}
                     </div>
                 </form>
+            </div>
+
+            <!-- MAPA DE UBICACIÓN DE CENTROS DE ADOPCIÓN (ACTIVIDAD 3) -->
+            <div class="tarjeta-form" style="margin-top: 28px;">
+                <h3>📍 Ubicación de Centros de Adopción</h3>
+                <p style="margin-bottom: 12px;">
+                    Selecciona un centro para visualizar su ubicación en Google Maps y coordinar tu visita:
+                </p>
+                <div class="fila" style="align-items: center; margin-bottom: 14px;">
+                    <div>
+                        <label for="selector-centro-mapa">Centro de adopción</label>
+                        <select id="selector-centro-mapa" v-model="centroSeleccionadoMapa" @change="actualizarMapaCentro">
+                            <option value="Centro Patitas de Tláhuac, Tláhuac, Ciudad de México">
+                                Centro Patitas de Tláhuac (Tláhuac, CDMX)
+                            </option>
+                            <option value="Alcaldía Tláhuac, Ciudad de México">
+                                Zona Centro Tláhuac, CDMX
+                            </option>
+                            <option value="Bosque de Tláhuac, Tláhuac, Ciudad de México">
+                                Referencia Parque / Bosque de Tláhuac, CDMX
+                            </option>
+                        </select>
+                    </div>
+                    <div style="align-self: flex-end;">
+                        <a :href="urlGoogleMapsExterna" target="_blank" rel="noopener noreferrer" class="boton secundario">
+                            Abrir en Google Maps ↗
+                        </a>
+                    </div>
+                </div>
+                <div style="width: 100%; height: 300px; border-radius: 10px; overflow: hidden; border: 1px solid var(--borde);">
+                    <iframe
+                        :src="urlMapaEmbed"
+                        width="100%"
+                        height="100%"
+                        style="border: 0;"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        title="Mapa de ubicación del centro de adopción">
+                    </iframe>
+                </div>
             </div>
         </div>
     </section>

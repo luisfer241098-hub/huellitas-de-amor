@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", () => {
 
     localStorage.removeItem("huellitas_mascotas");
@@ -86,6 +85,21 @@ document.addEventListener("DOMContentLoaded", () => {
                     motivo: ""
                 });
                 const alertaSolicitud = ref({ mensaje: "", tipo: "" });
+
+                // Mapa de ubicación de centros de adopción (Actividad 3)
+                const centroSeleccionadoMapa = ref("Centro Patitas de Tláhuac, Tláhuac, Ciudad de México");
+                const urlMapaEmbed = ref(
+                    `https://maps.google.com/maps?q=${encodeURIComponent("Centro Patitas de Tláhuac, Tláhuac, Ciudad de México")}&t=&z=14&ie=UTF8&iwloc=&output=embed`
+                );
+                const urlGoogleMapsExterna = ref(
+                    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Centro Patitas de Tláhuac, Tláhuac, Ciudad de México")}`
+                );
+
+                const actualizarMapaCentro = () => {
+                    const consulta = encodeURIComponent(centroSeleccionadoMapa.value);
+                    urlMapaEmbed.value = `https://maps.google.com/maps?q=${consulta}&t=&z=14&ie=UTF8&iwloc=&output=embed`;
+                    urlGoogleMapsExterna.value = `https://www.google.com/maps/search/?api=1&query=${consulta}`;
+                };
 
                 const obtenerDatosCentro = async () => {
                     try {
@@ -322,6 +336,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     alertaSolicitud,
                     evaluarVivienda,
                     procesarSolicitud,
+                    centroSeleccionadoMapa,
+                    urlMapaEmbed,
+                    urlGoogleMapsExterna,
+                    actualizarMapaCentro,
                     capitalizar
                 };
             }
