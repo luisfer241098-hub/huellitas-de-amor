@@ -2,6 +2,7 @@
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
+const path = require('path');
 require('dotenv').config();
 const db = require('./db');
 
@@ -11,6 +12,13 @@ const INTEROP_ENDPOINT_URL = process.env.INTEROP_ENDPOINT_URL || 'https://jsonpl
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
+
+const rutaFrontend = path.join(__dirname, '../frontend');
+app.use(express.static(rutaFrontend));
+
+app.get('/', (req, res) => {
+    res.sendFile(path.join(rutaFrontend, 'Paginaprincipal.html'));
+});
 
 const contieneCaracteresProhibidos = (texto) => {
     if (!texto) return false;
@@ -578,7 +586,6 @@ app.post('/api/evaluar-solicitud', async (req, res) => {
             ]
         );
 
-        // Actividad 4: Interoperabilidad REST/JSON con sistema externo independiente
         let interoperabilidad = {
             enviado: false,
             sistemaOrigen: "Backend Huellitas de Amor",
