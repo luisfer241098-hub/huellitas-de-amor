@@ -243,42 +243,64 @@
                 </form>
             </div>
 
-            <!-- MAPA DE UBICACIÓN DE CENTROS DE ADOPCIÓN (ACTIVIDAD 3) -->
+            <!-- UBICACIÓN DE CENTROS CON OPENSTREETMAP (ACTIVIDAD 3) -->
             <div class="tarjeta-form" style="margin-top: 28px;">
-                <h3>📍 Ubicación de Centros de Adopción</h3>
+                <h3>🗺️ Ubicación de Centros de Adopción (OpenStreetMap)</h3>
                 <p style="margin-bottom: 12px;">
-                    Selecciona un centro para visualizar su ubicación en Google Maps y coordinar tu visita:
+                    Consulta la ubicación en OpenStreetMap y verifica coordenadas mediante Nominatim antes de acudir al centro:
                 </p>
-                <div class="fila" style="align-items: center; margin-bottom: 14px;">
+
+                <div class="fila" style="align-items: end; margin-bottom: 12px;">
                     <div>
-                        <label for="selector-centro-mapa">Centro de adopción</label>
-                        <select id="selector-centro-mapa" v-model="centroSeleccionadoMapa" @change="actualizarMapaCentro">
-                            <option value="Centro Patitas de Tláhuac, Tláhuac, Ciudad de México">
+                        <label for="selector-centro-osm">Centro o zona de referencia</label>
+                        <select id="selector-centro-osm" v-model="consultaOsm" @change="buscarUbicacionOsm">
+                            <option value="Tláhuac, Ciudad de México, México">
                                 Centro Patitas de Tláhuac (Tláhuac, CDMX)
                             </option>
-                            <option value="Alcaldía Tláhuac, Ciudad de México">
-                                Zona Centro Tláhuac, CDMX
+                            <option value="San Pedro Tláhuac, Tláhuac, Ciudad de México">
+                                San Pedro Tláhuac, CDMX
                             </option>
-                            <option value="Bosque de Tláhuac, Tláhuac, Ciudad de México">
-                                Referencia Parque / Bosque de Tláhuac, CDMX
+                            <option value="Bosque de Tláhuac, Ciudad de México">
+                                Bosque de Tláhuac, CDMX
                             </option>
                         </select>
                     </div>
-                    <div style="align-self: flex-end;">
-                        <a :href="urlGoogleMapsExterna" target="_blank" rel="noopener noreferrer" class="boton secundario">
-                            Abrir en Google Maps ↗
-                        </a>
+                    <div>
+                        <label for="busqueda-libre-osm">O busca otra colonia / referencia</label>
+                        <input
+                            type="text"
+                            id="busqueda-libre-osm"
+                            v-model="consultaOsm"
+                            placeholder="Ej. Zapotitlán, Tláhuac, CDMX">
+                    </div>
+                    <div>
+                        <button type="button" class="boton" @click="buscarUbicacionOsm" :disabled="cargandoOsm">
+                            {{ cargandoOsm ? 'Buscando...' : 'Ubicar en OpenStreetMap' }}
+                        </button>
                     </div>
                 </div>
-                <div style="width: 100%; height: 300px; border-radius: 10px; overflow: hidden; border: 1px solid var(--borde);">
+
+                <div v-if="estadoOsm.mensaje" :class="['alerta-dinamica', estadoOsm.tipo]" style="margin-bottom: 12px;">
+                    {{ estadoOsm.mensaje }}
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; font-size: 0.92rem;">
+                    <span v-if="datosOsm.displayName">
+                        <strong>Ubicación:</strong> {{ datosOsm.displayName }} (Lat: {{ datosOsm.lat }}, Lon: {{ datosOsm.lon }})
+                    </span>
+                    <a :href="urlOpenStreetMapExterna" target="_blank" rel="noopener noreferrer" class="boton secundario">
+                        Ver en OpenStreetMap ↗
+                    </a>
+                </div>
+
+                <div style="width: 100%; height: 320px; border-radius: 10px; overflow: hidden; border: 1px solid var(--borde);">
                     <iframe
-                        :src="urlMapaEmbed"
+                        :src="urlMapaOsmEmbed"
                         width="100%"
                         height="100%"
                         style="border: 0;"
                         loading="lazy"
-                        referrerpolicy="no-referrer-when-downgrade"
-                        title="Mapa de ubicación del centro de adopción">
+                        title="Mapa interactivo de OpenStreetMap para centros de adopción">
                     </iframe>
                 </div>
             </div>

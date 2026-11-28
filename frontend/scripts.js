@@ -1,3 +1,4 @@
+
 document.addEventListener("DOMContentLoaded", () => {
 
     localStorage.removeItem("huellitas_mascotas");
@@ -5,6 +6,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (typeof Vue === "undefined") return;
     const { createApp, ref, onMounted } = Vue;
     const API_URL = "https://huellitas-de-amor-3nze.onrender.com/api";
+    const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 
     const contieneCaracteresProhibidos = (texto) => {
         if (!texto) return false;
@@ -21,6 +23,16 @@ document.addEventListener("DOMContentLoaded", () => {
             return true;
         }
         return false;
+    };
+
+    const construirEmbedOsm = (lat, lon, delta = 0.015) => {
+        const numLat = Number(lat);
+        const numLon = Number(lon);
+        const minLon = (numLon - delta).toFixed(6);
+        const minLat = (numLat - delta).toFixed(6);
+        const maxLon = (numLon + delta).toFixed(6);
+        const maxLat = (numLat + delta).toFixed(6);
+        return `https://www.openstreetmap.org/export/embed.html?bbox=${minLon}%2C${minLat}%2C${maxLon}%2C${maxLat}&layer=mapnik&marker=${numLat.toFixed(6)}%2C${numLon.toFixed(6)}`;
     };
 
     // ==========================================
@@ -58,7 +70,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ==========================================
-    // 2. VUE APP: CATÁLOGO Y SOLICITUDES (Adoptantes.html)
+    // 2. VUE APP: CATÁLOGO, SOLICITUDES Y OPENSTREETMAP (Adoptantes.html)
     // ==========================================
     if (document.getElementById("app-catalogo")) {
         createApp({
@@ -86,19 +98,82 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
                 const alertaSolicitud = ref({ mensaje: "", tipo: "" });
 
-                // Mapa de ubicación de centros de adopción (Actividad 3)
-                const centroSeleccionadoMapa = ref("Centro Patitas de Tláhuac, Tláhuac, Ciudad de México");
-                const urlMapaEmbed = ref(
-                    `https://maps.google.com/maps?q=${encodeURIComponent("Centro Patitas de Tláhuac, Tláhuac, Ciudad de México")}&t=&z=14&ie=UTF8&iwloc=&output=embed`
-                );
-                const urlGoogleMapsExterna = ref(
-                    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Centro Patitas de Tláhuac, Tláhuac, Ciudad de México")}`
+                // Estado y consumo de OpenStreetMap / Nominatim (Actividad 3)
+                const latInicial = 19.2869;
+                const lonInicial = -99.0136;
+                const consultaOsm = ref("Tláhuac, Ciudad de México, México");
+                const cargandoOsm = ref(false);
+                const estadoOsm = ref({ mensaje: "", tipo: "" });
+                const datosOsm = ref({
+                    displayName: "Tláhuac, Ciudad de México, México",
+                    lat: latInicial.toFixed(4),
+                    lon: lonInicial.toFixed(4)
+                });
+                const urlMapaOsmEmbed = ref(construirEmbedOsm(latInicial, lonInicial));
+                const urlOpenStreetMapExterna = ref(
+                    `https://www.openstreetmap.org/?mlat=${latInicial}&mlon=${lonInicial}#map=14/${latInicial}/${lonInicial}`
                 );
 
-                const actualizarMapaCentro = () => {
-                    const consulta = encodeURIComponent(centroSeleccionadoMapa.value);
-                    urlMapaEmbed.value = `https://maps.google.com/maps?q=${consulta}&t=&z=14&ie=UTF8&iwloc=&output=embed`;
-                    urlGoogleMapsExterna.value = `https://www.google.com/maps/search/?api=1&query=${consulta}`;
+                const buscarUbicacionOsm = async () => {
+                    const texto = String(consultaOsm.value || "").trim();
+                    if (!texto) {
+                        estadoOsm.value = { mensaje: "⚠️ Escribe o selecciona una ubicación para consultar en OpenStreetMap.", tipo: "error" };
+                        return;
+                    }
+                    if (contieneCaracteresProhibidos(texto)) {
+                        estadoOsm.value = { mensaje: "⚠️ Búsqueda bloqueada: Se detectaron caracteres no permitidos.", tipo: "error" };
+                        return;
+                    }
+
+                    cargandoOsm.value = true;
+                    estadoOsm.value = { mensaje: "", tipo: "" };
+
+                    try {
+                        const params = new URLSearchParams({
+                            q: texto,
+                            format: "json",
+                            limit: "1",
+                            countrycodes: "mx"
+                        });
+                        const response = await fetch(`${NOMINATIM_URL}?${params.toString()}`, {
+                            headers: { "Accept": "application/json" }
+                        });
+                        if (!response.ok) throw new Error("Error al consultar Nominatim");
+
+                        const resultados = await response.json();
+                        if (!Array.isArray(resultados) || resultados.length === 0) {
+                            estadoOsm.value = {
+                                mensaje: "⚠️ No se encontraron coordenadas exactas para esa consulta en OpenStreetMap.",
+                                tipo: "error"
+                            };
+                            cargandoOsm.value = false;
+                            return;
+                        }
+
+                        const lugar = resultados[0];
+                        const lat = Number(lugar.lat);
+                        const lon = Number(lugar.lon);
+
+                        datosOsm.value = {
+                            displayName: lugar.display_name || texto,
+                            lat: lat.toFixed(4),
+                            lon: lon.toFixed(4)
+                        };
+                        urlMapaOsmEmbed.value = construirEmbedOsm(lat, lon);
+                        urlOpenStreetMapExterna.value = `https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlon=${lon.toFixed(6)}#map=15/${lat.toFixed(6)}/${lon.toFixed(6)}`;
+                        estadoOsm.value = {
+                            mensaje: "✅ Ubicación actualizada desde OpenStreetMap (Nominatim).",
+                            tipo: "exito"
+                        };
+                    } catch (error) {
+                        console.error("Error al consultar OpenStreetMap:", error);
+                        estadoOsm.value = {
+                            mensaje: "⚠️ No fue posible consultar la API pública de OpenStreetMap en este momento.",
+                            tipo: "error"
+                        };
+                    } finally {
+                        cargandoOsm.value = false;
+                    }
                 };
 
                 const obtenerDatosCentro = async () => {
@@ -313,6 +388,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 onMounted(() => {
                     obtenerDatosCentro();
                     cargarMascotasCatalogo();
+                    buscarUbicacionOsm();
                 });
 
                 return {
@@ -336,10 +412,13 @@ document.addEventListener("DOMContentLoaded", () => {
                     alertaSolicitud,
                     evaluarVivienda,
                     procesarSolicitud,
-                    centroSeleccionadoMapa,
-                    urlMapaEmbed,
-                    urlGoogleMapsExterna,
-                    actualizarMapaCentro,
+                    consultaOsm,
+                    cargandoOsm,
+                    estadoOsm,
+                    datosOsm,
+                    urlMapaOsmEmbed,
+                    urlOpenStreetMapExterna,
+                    buscarUbicacionOsm,
                     capitalizar
                 };
             }
