@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Plataforma de adopción de mascotas Huellitas de amor. Encuentra a tu compañero ideal o registra tu centro.">
+    <title>Huellitas de amor | Inicio y Acceso</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap">
+    <link rel="stylesheet" href="Inicio.css">
+    
+    <!-- Cargar Vue.js 3 y scripts con defer para asegurar que el DOM esté listo -->
+    <script src="vue.global.js" defer></script>
+    <script src="scripts.js" defer></script>
+
+</head>
+<body id="top">
+
+<!-- ENCABEZADO Y MENÚ -->
+<header>
+    <div class="contenedor">
+        <a class="marca" href="Paginaprincipal.html">🐾 Huellitas de amor</a>
+        <nav aria-label="Menú principal">
+            <ul>
+                <li><a href="Paginaprincipal.html" aria-current="page">Inicio</a></li>
+                <li><a href="Adoptantes.html">Adoptar</a></li>
+                <li><a href="Centros.html">Para centros</a></li>
+                <li><a href="#acceso">Ingresar</a></li>
+            </ul>
+        </nav>
+    </div>
+</header>
+
+<main>
+
+<!-- SECCIÓN PRINCIPAL / HERO -->
+<section id="inicio">
+    <div class="contenedor">
+        <h2>Dale un hogar a quien te espera</h2>
+        <p>Conectamos centros de rescate y veterinarias con personas listas para adoptar con responsabilidad.</p>
+        <p><a class="boton" href="Adoptantes.html">Ver mascotas disponibles</a></p>
+    </div>
+</section>
+
+<!-- SECCIÓN CONECTADA AL SERVIDOR BACKEND (NODE.JS / EXPRESS) -->
+<section id="app-auth">
+    <!-- Bloque informativo traído desde la API local en http://localhost:3000/api/centro-info -->
+    <div class="contenedor" style="margin-bottom: 2rem;">
+        <div class="tarjeta-form" v-if="centroInfo.nombreCentro">
+            <h3>📍 Centro Destacado: {{ centroInfo.nombreCentro }}</h3>
+            <p><strong>Ubicación:</strong> {{ centroInfo.ubicacion }}</p>
+            <p><strong>Horario de atención:</strong> {{ centroInfo.horario }}</p>
+            <p><strong>Mascotas en espera:</strong> {{ centroInfo.mascotasDisponibles }}</p>
+            <p><small>Servidor local: {{ centroInfo.estadoSistema }}</small></p>
+        </div>
+        <div class="tarjeta-form" v-else>
+            <p>Conectando con el servidor backend de Node.js...</p>
+        </div>
+    </div>
+
+    <!-- SECCIÓN DE ACCESO Y REGISTRO (Controlada por el mismo app de Vue.js) -->
+    <section id="acceso">
+        <div class="contenedor">
+            <h2>Ingresa o crea tu cuenta</h2>
+            <div class="grid-2">
+                <!-- Formulario de Inicio de Sesión -->
+                <form class="tarjeta-form" @submit.prevent="procesarLogin">
+                    <h3>Iniciar sesión</h3>
+                    <div>
+                        <label for="login-correo">Correo electrónico</label>
+                        <input type="email" id="login-correo" v-model="loginCorreo" required>
+                    </div>
+                    <div>
+                        <label for="login-pass">Contraseña</label>
+                        <input type="password" id="login-pass" v-model="loginPass" required>
+                    </div>
+                    <div>
+                        <button type="submit" class="boton" :disabled="cargandoLogin">Entrar</button>
+                    </div>
+                </form>
+
+                <!-- Formulario de Registro -->
+                <form class="tarjeta-form" @submit.prevent="procesarRegistro">
+                    <h3>Crear cuenta</h3>
+                    <div>
+                        <label for="reg-nombre">Nombre completo</label>
+                        <input type="text" id="reg-nombre" v-model="regNombre" required>
+                    </div>
+                    <div>
+                        <label for="reg-correo">Correo electrónico</label>
+                        <input type="email" id="reg-correo" v-model="regCorreo" required>
+                    </div>
+                    <div>
+                        <label for="reg-pass">Contraseña</label>
+                        <input type="password" id="reg-pass" v-model="regPass" required>
+                    </div>
+                    <div>
+                        <label for="reg-rol">Tipo de cuenta</label>
+                        <select id="reg-rol" v-model="regRol">
+                            <option value="adoptante">Adoptante</option>
+                            <option value="centro">Centro de adopción / Veterinaria</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button type="submit" class="boton">Registrarse</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+</section>
+
+<!-- SECCIÓN INFORMATIVA -->
+<section id="nosotros">
+    <div class="contenedor">
+        <h2>Sobre nosotros</h2>
+        <p>Huellitas de amor es una red colaborativa destinada a dar visibilidad a refugios locales, facilitando procesos seguros, transparentes y éticos para la adopción animal.</p>
+    </div>
+</section>
+
+</main>
+
+<footer>
+    <div class="contenedor">
+        <p><a href="#top">Volver arriba</a> · Huellitas de amor</p>
+    </div>
+</footer>
+
+</body>
+</html>

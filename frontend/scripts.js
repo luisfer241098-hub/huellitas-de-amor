@@ -1,0 +1,694 @@
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    localStorage.removeItem("huellitas_mascotas");
+
+    if (typeof Vue === "undefined") return;
+    const { createApp, ref, onMounted } = Vue;
+    const API_URL = "http://localhost:3000/api";
+
+    const contieneCaracteresProhibidos = (texto) => {
+        if (!texto) return false;
+        return /[<>+="'();*/]/.test(String(texto));
+    };
+
+    const esImagenSegura = (url) => {
+        if (!url || typeof url !== "string") return false;
+        const limpia = url.trim();
+        if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(limpia)) {
+            return true;
+        }
+        if (/^(https?:\/\/|\/|\.\/|\.\.\/)?[a-zA-Z0-9_\-./%?=&]+$/.test(limpia) && !/[<>'"]/.test(limpia)) {
+            return true;
+        }
+        return false;
+    };
+
+    // ==========================================
+    // 1. VUE APP UNIVERSAL: INFO DEL CENTRO
+    // ==========================================
+    if (document.getElementById("app-centro-info")) {
+        createApp({
+            setup() {
+                const centroInfo = ref({
+                    nombreCentro: "Cargando centro...",
+                    ubicacion: "Cargando ubicación...",
+                    horario: "Cargando horario...",
+                    mascotasDisponibles: 0,
+                    estadoSistema: "Conectando..."
+                });
+
+                const obtenerDatosCentro = async () => {
+                    try {
+                        const response = await fetch(`${API_URL}/centro-info`);
+                        if (!response.ok) throw new Error("Error al conectar con la API");
+                        centroInfo.value = await response.json();
+                    } catch (error) {
+                        console.error("No se pudo conectar con el servidor backend:", error);
+                        centroInfo.value.estadoSistema = "Desconectado del servidor local";
+                    }
+                };
+
+                onMounted(() => {
+                    obtenerDatosCentro();
+                });
+
+                return { centroInfo };
+            }
+        }).mount("#app-centro-info");
+    }
+
+    // ==========================================
+    // 2. VUE APP: CATÁLOGO Y SOLICITUDES (Adoptantes.html)
+    // ==========================================
+    if (document.getElementById("app-catalogo")) {
+        createApp({
+            setup() {
+                const todasLasMascotas = ref([]);
+                const mascotasFiltradas = ref([]);
+
+                const centroInfo = ref({});
+                const filtroEspecie = ref("");
+                const filtroEdad = ref("");
+                const filtroTamano = ref("");
+                const filtroCiudad = ref("");
+                const alertaCatalogo = ref({ mensaje: "", tipo: "" });
+
+                const mascotaSeleccionada = ref(null);
+                const mascotaEditando = ref(null);
+                const alertaEdicion = ref({ mensaje: "", tipo: "" });
+
+                const solicitud = ref({
+                    nombre: "",
+                    correo: "",
+                    telefono: "",
+                    vivienda: "casa",
+                    motivo: ""
+                });
+                const alertaSolicitud = ref({ mensaje: "", tipo: "" });
+
+                const obtenerDatosCentro = async () => {
+                    try {
+                        const response = await fetch(`${API_URL}/centro-info`);
+                        if (!response.ok) throw new Error("Error al conectar con la API");
+                        centroInfo.value = await response.json();
+                    } catch (error) {
+                        console.error("No se pudo conectar con el servidor backend:", error);
+                    }
+                };
+
+                const cargarMascotasCatalogo = async () => {
+                    try {
+                        const response = await fetch(`${API_URL}/mascotas`);
+                        const data = await response.json();
+                        if (!response.ok || !data.exito) {
+                            alertaCatalogo.value = {
+                                mensaje: data.mensaje || "⚠️ No se pudieron consultar las mascotas desde el servidor.",
+                                tipo: "error"
+                            };
+                            return;
+                        }
+                        todasLasMascotas.value = Array.isArray(data.datos) ? data.datos : [];
+                        mascotasFiltradas.value = [...todasLasMascotas.value];
+                    } catch (error) {
+                        console.error("Error al consultar el catálogo en el servidor:", error);
+                        alertaCatalogo.value = {
+                            mensaje: "⚠️ Error de comunicación al cargar el catálogo desde el servidor backend.",
+                            tipo: "error"
+                        };
+                    }
+                };
+
+                const prepararModificacion = (mascota) => {
+                    mascotaEditando.value = { ...mascota };
+                    alertaEdicion.value = { mensaje: "", tipo: "" };
+
+                    setTimeout(() => {
+                        const seccion = document.getElementById("seccion-modificar");
+                        if (seccion) seccion.scrollIntoView({ behavior: "smooth" });
+                    }, 100);
+                };
+
+                const guardarModificacionMascota = async () => {
+                    if (!mascotaEditando.value || !mascotaEditando.value.nombre.trim() || !mascotaEditando.value.edad) {
+                        alertaEdicion.value = { mensaje: "Por favor, completa los campos obligatorios.", tipo: "error" };
+                        return;
+                    }
+
+                    const imgLimpia = mascotaEditando.value.imagenUrl ? String(mascotaEditando.value.imagenUrl).trim() : "";
+
+                    if (
+                        contieneCaracteresProhibidos(mascotaEditando.value.nombre) ||
+                        contieneCaracteresProhibidos(mascotaEditando.value.raza) ||
+                        contieneCaracteresProhibidos(mascotaEditando.value.descripcion) ||
+                        (imgLimpia && !esImagenSegura(imgLimpia))
+                    ) {
+                        alertaEdicion.value = {
+                            mensaje: "⚠️ Modificación bloqueada: Se detectaron caracteres o URL de imagen no permitidos.",
+                            tipo: "error"
+                        };
+                        return;
+                    }
+
+                    const payload = {
+                        ...mascotaEditando.value,
+                        emoji: mascotaEditando.value.especie === "gato" ? "🐈" : "🐕",
+                        imagenUrl: imgLimpia
+                    };
+
+                    try {
+                        const response = await fetch(`${API_URL}/mascotas/${mascotaEditando.value.id}`, {
+                            method: "PUT",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(payload)
+                        });
+
+                        const resultado = await response.json();
+
+                        if (!response.ok || !resultado.exito) {
+                            alertaEdicion.value = {
+                                mensaje: resultado.mensaje || "⚠️ No fue posible actualizar el registro.",
+                                tipo: "error"
+                            };
+                            return;
+                        }
+
+                        await cargarMascotasCatalogo();
+                        await obtenerDatosCentro();
+
+                        alertaEdicion.value = {
+                            mensaje: resultado.mensaje || "¡Ficha modificada y guardada en MySQL!",
+                            tipo: "exito"
+                        };
+
+                        setTimeout(() => {
+                            mascotaEditando.value = null;
+                        }, 1500);
+                    } catch (error) {
+                        console.error("Error al modificar mascota en el servidor:", error);
+                        alertaEdicion.value = {
+                            mensaje: "⚠️ No se pudo enviar la modificación al servidor backend.",
+                            tipo: "error"
+                        };
+                    }
+                };
+
+                const cancelarModificacion = () => {
+                    mascotaEditando.value = null;
+                };
+
+                const seleccionarMascota = (mascota) => {
+                    mascotaSeleccionada.value = mascota;
+                    solicitud.value.motivo = `Hola, me interesa adoptar a ${mascota.nombre} (${mascota.especie}, ${mascota.edad}) del centro ${mascota.centro}.`;
+
+                    setTimeout(() => {
+                        const seccionFicha = document.getElementById("ficha") || document.getElementById("seccion-solicitud");
+                        if (seccionFicha) {
+                            seccionFicha.scrollIntoView({ behavior: "smooth" });
+                        }
+                    }, 100);
+                };
+
+                const aplicarFiltros = () => {
+                    if (contieneCaracteresProhibidos(filtroCiudad.value) || contieneCaracteresProhibidos(filtroEdad.value)) {
+                        alertaCatalogo.value = { mensaje: "⚠️ Búsqueda bloqueada: Se detectaron caracteres no permitidos.", tipo: "error" };
+                        return;
+                    }
+                    alertaCatalogo.value = { mensaje: "", tipo: "" };
+
+                    mascotasFiltradas.value = todasLasMascotas.value.filter(m => {
+                        if (filtroEspecie.value && m.especie.toLowerCase() !== filtroEspecie.value.toLowerCase()) return false;
+                        if (filtroCiudad.value && filtroCiudad.value.trim() !== "") {
+                            const termino = filtroCiudad.value.toLowerCase().trim();
+                            if (!(m.ciudad || "").toLowerCase().includes(termino) && !(m.centro || "").toLowerCase().includes(termino)) return false;
+                        }
+                        if (filtroEdad.value && !String(m.edad).toLowerCase().includes(String(filtroEdad.value).toLowerCase())) return false;
+                        if (filtroTamano.value && m.tamano.toLowerCase() !== filtroTamano.value.toLowerCase()) return false;
+                        return true;
+                    });
+                };
+
+                const limpiarFiltros = () => {
+                    filtroEspecie.value = "";
+                    filtroEdad.value = "";
+                    filtroTamano.value = "";
+                    filtroCiudad.value = "";
+                    alertaCatalogo.value = { mensaje: "", tipo: "" };
+                    mascotasFiltradas.value = [...todasLasMascotas.value];
+                };
+
+                const evaluarVivienda = () => {
+                    if (solicitud.value.vivienda === "casa") {
+                        alertaSolicitud.value = { mensaje: "🏡 Escenario ideal: Una casa ofrece espacio óptimo para la mascota.", tipo: "exito" };
+                    } else {
+                        alertaSolicitud.value = { mensaje: "🏢 Escenario condicional: Se recomienda mascota chica o mediana para departamento.", tipo: "error" };
+                    }
+                };
+
+                const procesarSolicitud = async () => {
+                    if (!solicitud.value.nombre.trim() || !solicitud.value.correo.trim() || !solicitud.value.telefono.trim() || !solicitud.value.motivo.trim()) {
+                        alertaSolicitud.value = { mensaje: "Por favor, completa todos los campos de la solicitud.", tipo: "error" };
+                        return;
+                    }
+
+                    if (
+                        contieneCaracteresProhibidos(solicitud.value.nombre) ||
+                        contieneCaracteresProhibidos(solicitud.value.correo) ||
+                        contieneCaracteresProhibidos(solicitud.value.telefono) ||
+                        contieneCaracteresProhibidos(solicitud.value.motivo)
+                    ) {
+                        alertaSolicitud.value = { mensaje: "⚠️ Solicitud bloqueada: Se detectaron caracteres no permitidos.", tipo: "error" };
+                        return;
+                    }
+
+                    const payload = {
+                        ...solicitud.value,
+                        mascotaNombre: mascotaSeleccionada.value ? mascotaSeleccionada.value.nombre : "Sin especificar",
+                        mascotaId: mascotaSeleccionada.value ? mascotaSeleccionada.value.id : null
+                    };
+
+                    try {
+                        const response = await fetch(`${API_URL}/evaluar-solicitud`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(payload)
+                        });
+
+                        const resultadoServidor = await response.json();
+
+                        if (!response.ok || !resultadoServidor.exito) {
+                            alertaSolicitud.value = { mensaje: resultadoServidor.mensaje, tipo: "error" };
+                            return;
+                        }
+
+                        alertaSolicitud.value = {
+                            mensaje: `${resultadoServidor.mensaje} (${resultadoServidor.detalles.recomendacion})`,
+                            tipo: "exito"
+                        };
+
+                        solicitud.value = { nombre: "", correo: "", telefono: "", vivienda: "casa", motivo: "" };
+                        mascotaSeleccionada.value = null;
+                    } catch (error) {
+                        console.error("Error al conectar con el servidor:", error);
+                        alertaSolicitud.value = { mensaje: "⚠️ No se pudo guardar la solicitud en el servidor backend.", tipo: "error" };
+                    }
+                };
+
+                const capitalizar = (str) => str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
+
+                onMounted(() => {
+                    obtenerDatosCentro();
+                    cargarMascotasCatalogo();
+                });
+
+                return {
+                    centroInfo,
+                    mascotasFiltradas,
+                    filtroEspecie,
+                    filtroEdad,
+                    filtroTamano,
+                    filtroCiudad,
+                    alertaCatalogo,
+                    mascotaSeleccionada,
+                    mascotaEditando,
+                    alertaEdicion,
+                    prepararModificacion,
+                    guardarModificacionMascota,
+                    cancelarModificacion,
+                    seleccionarMascota,
+                    aplicarFiltros,
+                    limpiarFiltros,
+                    solicitud,
+                    alertaSolicitud,
+                    evaluarVivienda,
+                    procesarSolicitud,
+                    capitalizar
+                };
+            }
+        }).mount("#app-catalogo");
+    }
+
+    // ==========================================
+    // 3. VUE APP: AUTENTICACIÓN (Paginaprincipal.html)
+    // ==========================================
+    if (document.getElementById("app-auth")) {
+        createApp({
+            setup() {
+                const centroInfo = ref({});
+
+                const loginCorreo = ref("");
+                const loginPass = ref("");
+                const cargandoLogin = ref(false);
+                const alertaLogin = ref({ mensaje: "", tipo: "" });
+
+                const regNombre = ref("");
+                const regCorreo = ref("");
+                const regPass = ref("");
+                const regRol = ref("adoptante");
+                const alertaReg = ref({ mensaje: "", tipo: "" });
+
+                const obtenerDatosCentro = async () => {
+                    try {
+                        const response = await fetch(`${API_URL}/centro-info`);
+                        if (!response.ok) throw new Error("Error al conectar con la API");
+                        centroInfo.value = await response.json();
+                    } catch (error) {
+                        console.error("No se pudo conectar con el servidor backend:", error);
+                    }
+                };
+
+                const procesarLogin = async () => {
+                    if (!loginCorreo.value || !loginPass.value) {
+                        alertaLogin.value = { mensaje: "Por favor, completa todos los campos.", tipo: "error" };
+                        return;
+                    }
+                    if (contieneCaracteresProhibidos(loginCorreo.value)) {
+                        alertaLogin.value = { mensaje: "⚠️ Acción bloqueada: Se detectaron caracteres no permitidos.", tipo: "error" };
+                        return;
+                    }
+
+                    cargandoLogin.value = true;
+                    try {
+                        const response = await fetch(`${API_URL}/login`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                correo: loginCorreo.value,
+                                password: loginPass.value
+                            })
+                        });
+                        const data = await response.json();
+
+                        if (!response.ok || !data.exito) {
+                            alertaLogin.value = { mensaje: data.mensaje || "Error al iniciar sesión.", tipo: "error" };
+                            cargandoLogin.value = false;
+                            return;
+                        }
+
+                        alertaLogin.value = { mensaje: data.mensaje, tipo: "exito" };
+                        setTimeout(() => { window.location.href = "Adoptantes.html"; }, 1200);
+                    } catch (error) {
+                        console.error("Error al conectar con el servidor:", error);
+                        alertaLogin.value = { mensaje: "⚠️ No se pudo conectar con el servidor backend.", tipo: "error" };
+                        cargandoLogin.value = false;
+                    }
+                };
+
+                const procesarRegistro = async () => {
+                    if (!regNombre.value || !regCorreo.value || !regPass.value) {
+                        alertaReg.value = { mensaje: "Todos los campos de registro son obligatorios.", tipo: "error" };
+                        return;
+                    }
+                    if (contieneCaracteresProhibidos(regNombre.value) || contieneCaracteresProhibidos(regCorreo.value)) {
+                        alertaReg.value = { mensaje: "⚠️ Registro bloqueado: Se detectaron caracteres no permitidos.", tipo: "error" };
+                        return;
+                    }
+                    if (regPass.value.length < 8) {
+                        alertaReg.value = { mensaje: "La contraseña debe tener al menos 8 caracteres.", tipo: "error" };
+                        return;
+                    }
+
+                    try {
+                        const response = await fetch(`${API_URL}/registro`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                nombre: regNombre.value,
+                                correo: regCorreo.value,
+                                password: regPass.value,
+                                rol: regRol.value
+                            })
+                        });
+                        const data = await response.json();
+
+                        if (!response.ok || !data.exito) {
+                            alertaReg.value = { mensaje: data.mensaje || "Error al registrar cuenta.", tipo: "error" };
+                            return;
+                        }
+
+                        alertaReg.value = { mensaje: data.mensaje, tipo: "exito" };
+                        regNombre.value = "";
+                        regCorreo.value = "";
+                        regPass.value = "";
+                        setTimeout(() => { window.location.href = "Adoptantes.html"; }, 1200);
+                    } catch (error) {
+                        console.error("Error al conectar con el servidor:", error);
+                        alertaReg.value = { mensaje: "⚠️ No se pudo guardar el usuario en el servidor backend.", tipo: "error" };
+                    }
+                };
+
+                onMounted(() => {
+                    obtenerDatosCentro();
+                });
+
+                return {
+                    centroInfo,
+                    loginCorreo, loginPass, cargandoLogin, alertaLogin,
+                    regNombre, regCorreo, regPass, regRol, alertaReg,
+                    procesarLogin, procesarRegistro
+                };
+            }
+        }).mount("#app-auth");
+    }
+
+    // ==========================================
+    // 4. VUE APP: PANEL DE CENTROS (Centros.html)
+    // ==========================================
+    if (document.getElementById("app-centro")) {
+        createApp({
+            setup() {
+                const listaMascotas = ref([]);
+                const listaSolicitudes = ref([]);
+                const analisisServidor = ref(null);
+
+                const centroInfo = ref({});
+                const nuevaMascota = ref({
+                    nombre: "",
+                    especie: "perro",
+                    raza: "",
+                    edad: "0 - 3 meses",
+                    tamano: "mediano",
+                    estado: "disponible",
+                    descripcion: "",
+                    imagenUrl: ""
+                });
+
+                const alertaCentro = ref({ mensaje: "", tipo: "" });
+                const mascotaAEliminar = ref(null);
+
+                const obtenerDatosCentro = async () => {
+                    try {
+                        const response = await fetch(`${API_URL}/centro-info`);
+                        if (!response.ok) throw new Error("Error al conectar con la API");
+                        centroInfo.value = await response.json();
+                    } catch (error) {
+                        console.error("No se pudo conectar con el servidor backend:", error);
+                    }
+                };
+
+                const obtenerMascotasServidor = async () => {
+                    try {
+                        const response = await fetch(`${API_URL}/mascotas`);
+                        const data = await response.json();
+                        if (!response.ok || !data.exito) {
+                            alertaCentro.value = {
+                                mensaje: data.mensaje || "⚠️ No se pudieron consultar las mascotas en el servidor.",
+                                tipo: "error"
+                            };
+                            return;
+                        }
+                        listaMascotas.value = Array.isArray(data.datos) ? data.datos : [];
+                    } catch (error) {
+                        console.error("Error al obtener mascotas desde el servidor:", error);
+                        alertaCentro.value = {
+                            mensaje: "⚠️ No se pudo conectar con el servidor backend para consultar mascotas.",
+                            tipo: "error"
+                        };
+                    }
+                };
+
+                const obtenerSolicitudes = async () => {
+                    try {
+                        const response = await fetch(`${API_URL}/solicitudes`);
+                        if (!response.ok) throw new Error("Error al obtener solicitudes");
+                        const data = await response.json();
+                        listaSolicitudes.value = data.solicitudes || [];
+                    } catch (error) {
+                        console.error("No se pudo conectar con el endpoint de solicitudes:", error);
+                    }
+                };
+
+                const ejecutarAnalisisColeccion = async () => {
+                    try {
+                        const response = await fetch(`${API_URL}/mascotas-estadisticas/analisis`);
+                        const data = await response.json();
+                        if (response.ok && data.exito) {
+                            analisisServidor.value = data.analisisServidor;
+                            alertaCentro.value = { mensaje: "¡Análisis de colección procesado con éxito en el servidor!", tipo: "exito" };
+                        } else {
+                            alertaCentro.value = { mensaje: data.mensaje || "Error al procesar análisis.", tipo: "error" };
+                        }
+                    } catch (error) {
+                        console.error("Error al procesar análisis de colección:", error);
+                        alertaCentro.value = { mensaje: "Error al conectar con el servidor para el análisis.", tipo: "error" };
+                    }
+                };
+
+                const procesarArchivoImagen = (event) => {
+                    const archivo = event.target.files[0];
+                    if (!archivo) return;
+
+                    if (!archivo.type.startsWith("image/")) {
+                        alertaCentro.value = { mensaje: "⚠️ Por favor selecciona un archivo de imagen válido.", tipo: "error" };
+                        event.target.value = "";
+                        return;
+                    }
+
+                    if (archivo.size > 2 * 1024 * 1024) {
+                        alertaCentro.value = { mensaje: "⚠️ La imagen supera los 2 MB. Elige una más ligera.", tipo: "error" };
+                        event.target.value = "";
+                        return;
+                    }
+
+                    const lector = new FileReader();
+                    lector.onload = (e) => {
+                        const textoPlanoBase64 = e.target.result;
+
+                        if (!esImagenSegura(textoPlanoBase64)) {
+                            alertaCentro.value = { mensaje: "⚠️ Archivo rechazado: Formato de imagen no válido.", tipo: "error" };
+                            nuevaMascota.value.imagenUrl = "";
+                            event.target.value = "";
+                            return;
+                        }
+
+                        nuevaMascota.value.imagenUrl = textoPlanoBase64;
+                        alertaCentro.value = { mensaje: "Imagen cargada de forma segura.", tipo: "exito" };
+                    };
+                    lector.readAsDataURL(archivo);
+                };
+
+                const publicarMascota = async () => {
+                    if (!nuevaMascota.value.nombre.trim() || !nuevaMascota.value.raza.trim() || !nuevaMascota.value.edad) {
+                        alertaCentro.value = { mensaje: "Por favor, completa los campos obligatorios.", tipo: "error" };
+                        return;
+                    }
+
+                    const imgLimpia = nuevaMascota.value.imagenUrl ? String(nuevaMascota.value.imagenUrl).trim() : "";
+
+                    if (
+                        contieneCaracteresProhibidos(nuevaMascota.value.nombre) ||
+                        contieneCaracteresProhibidos(nuevaMascota.value.raza) ||
+                        contieneCaracteresProhibidos(nuevaMascota.value.descripcion) ||
+                        (imgLimpia && !esImagenSegura(imgLimpia))
+                    ) {
+                        alertaCentro.value = {
+                            mensaje: "⚠️ Publicación bloqueada: Los campos o la imagen contienen caracteres no permitidos.",
+                            tipo: "error"
+                        };
+                        return;
+                    }
+
+                    const payload = {
+                        ...nuevaMascota.value,
+                        imagenUrl: imgLimpia
+                    };
+
+                    try {
+                        const response = await fetch(`${API_URL}/mascotas`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(payload)
+                        });
+
+                        const resultadoServidor = await response.json();
+
+                        if (!response.ok || !resultadoServidor.exito) {
+                            alertaCentro.value = {
+                                mensaje: resultadoServidor.mensaje || "⚠️ No se pudo registrar la mascota.",
+                                tipo: "error"
+                            };
+                            return;
+                        }
+
+                        await obtenerMascotasServidor();
+                        await obtenerDatosCentro();
+
+                        alertaCentro.value = { mensaje: resultadoServidor.mensaje, tipo: "exito" };
+                        nuevaMascota.value = { nombre: "", especie: "perro", raza: "", edad: "0 - 3 meses", tamano: "mediano", estado: "disponible", descripcion: "", imagenUrl: "" };
+
+                        const inputArchivo = document.getElementById("centro-archivo");
+                        if (inputArchivo) inputArchivo.value = "";
+                    } catch (error) {
+                        console.error("Error al conectar con el servidor:", error);
+                        alertaCentro.value = { mensaje: "⚠️ No se pudo registrar la mascota en el servidor backend.", tipo: "error" };
+                    }
+                };
+
+                const pedirConfirmacionEliminar = (mascota) => {
+                    mascotaAEliminar.value = mascota;
+                };
+
+                const cancelarEliminacion = () => {
+                    mascotaAEliminar.value = null;
+                };
+
+                const ejecutarEliminacion = async () => {
+                    if (!mascotaAEliminar.value) return;
+                    const idEliminar = mascotaAEliminar.value.id;
+
+                    try {
+                        const response = await fetch(`${API_URL}/mascotas/${idEliminar}`, {
+                            method: "DELETE"
+                        });
+                        const resultado = await response.json();
+
+                        if (!response.ok || !resultado.exito) {
+                            alertaCentro.value = {
+                                mensaje: resultado.mensaje || "⚠️ No fue posible eliminar la mascota.",
+                                tipo: "error"
+                            };
+                        } else {
+                            await obtenerMascotasServidor();
+                            await obtenerDatosCentro();
+                            alertaCentro.value = { mensaje: resultado.mensaje, tipo: "exito" };
+                        }
+                    } catch (error) {
+                        console.error("Error al eliminar mascota en el servidor:", error);
+                        alertaCentro.value = {
+                            mensaje: "⚠️ Error de comunicación al intentar eliminar la mascota en el servidor.",
+                            tipo: "error"
+                        };
+                    } finally {
+                        mascotaAEliminar.value = null;
+                    }
+                };
+
+                const capitalizar = (str) => str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
+
+                onMounted(() => {
+                    obtenerDatosCentro();
+                    obtenerMascotasServidor();
+                    obtenerSolicitudes();
+                });
+
+                return {
+                    centroInfo,
+                    listaMascotas,
+                    listaSolicitudes,
+                    analisisServidor,
+                    nuevaMascota,
+                    alertaCentro,
+                    mascotaAEliminar,
+                    obtenerSolicitudes,
+                    ejecutarAnalisisColeccion,
+                    procesarArchivoImagen,
+                    publicarMascota,
+                    pedirConfirmacionEliminar,
+                    cancelarEliminacion,
+                    ejecutarEliminacion,
+                    capitalizar
+                };
+            }
+        }).mount("#app-centro");
+    }
+});

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Catálogo de mascotas disponibles para adopción en la plataforma Huellitas de amor.">
+    <title>Adoptantes | Huellitas de amor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap">
+    <link rel="stylesheet" href="Adopcion.css">
+    
+    <!-- Cargar Vue.js 3 desde archivo local con defer -->
+    <script src="vue.global.js" defer></script>
+    <script src="scripts.js" defer></script>
+
+</head>
+<body id="top">
+
+<!-- ENCABEZADO Y MENÚ -->
+<header>
+    <div class="contenedor">
+        <a class="marca" href="Paginaprincipal.html">🐾 Huellitas de amor</a>
+        <nav aria-label="Menú principal">
+            <ul>
+                <li><a href="Paginaprincipal.html">Inicio</a></li>
+                <li><a href="Adoptantes.html" aria-current="page">Adoptar</a></li>
+                <li><a href="Centros.html">Para centros</a></li>
+                <li><a href="Paginaprincipal.html#acceso">Ingresar</a></li>
+            </ul>
+        </nav>
+    </div>
+</header>
+
+<main>
+
+<!-- CONTENEDOR PRINCIPAL CONTROLADO POR VUE.JS (#app-catalogo) -->
+<div id="app-catalogo">
+
+    <!-- SECCIÓN DE INFORMACIÓN DEL SERVIDOR BACKEND -->
+    <section style="background-color: var(--suave); padding: 15px 0; border-bottom: 1px solid var(--borde);">
+        <div class="contenedor">
+            <div style="background: white; padding: 12px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
+                <p style="margin: 0; font-size: 0.95rem; color: var(--primario-oscuro);" v-if="centroInfo.nombreCentro">
+                    🌐 <strong>Sede de Enlace:</strong> {{ centroInfo.nombreCentro }} — <em>{{ centroInfo.estadoSistema }}</em> (Horario: {{ centroInfo.horario }})
+                </p>
+                <p style="margin: 0; font-size: 0.95rem; color: #666;" v-else>
+                    🌐 Conectando con el servidor backend en <code>http://localhost:3000</code>...
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECCIÓN DE FILTROS Y CATÁLOGO -->
+    <section id="catalogo">
+        <div class="contenedor">
+            <h2>Encuentra a tu compañero ideal</h2>
+            <p>Utiliza los filtros para buscar por especie, ciudad, edad o tamaño de la mascota.</p>
+
+            <!-- Formulario de Filtros reactivo -->
+            <form class="tarjeta-form" @submit.prevent="aplicarFiltros" @reset="limpiarFiltros">
+                <div class="fila">
+                    <div>
+                        <label for="especie">Especie</label>
+                        <select id="especie" v-model="filtroEspecie">
+                            <option value="">Todas</option>
+                            <option value="perro">Perro</option>
+                            <option value="gato">Gato</option>
+                            <option value="otro">Otra</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ciudad">Ciudad o centro</label>
+                        <input type="text" id="ciudad" v-model="filtroCiudad" placeholder="Ej. Tláhuac">
+                    </div>
+                    <div>
+                        <label for="edad">Edad</label>
+                        <select id="edad" v-model="filtroEdad">
+                            <option value="">Todas</option>
+                            <option value="0 - 3 meses">0 - 3 meses</option>
+                            <option value="4 - 7 meses">4 - 7 meses</option>
+                            <option value="8 - 11 meses">8 - 11 meses</option>
+                            <option v-for="n in 20" :key="n" :value="n + (n === 1 ? ' año' : ' años')">{{ n }} {{ n === 1 ? 'año' : 'años' }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="tamano">Tamaño</label>
+                        <select id="tamano" v-model="filtroTamano">
+                            <option value="">Todos</option>
+                            <option value="chico">Chico</option>
+                            <option value="mediano">Mediano</option>
+                            <option value="grande">Grande</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <button type="submit" class="boton">Buscar</button>
+                    <button type="reset" class="boton secundario">Limpiar filtros</button>
+                </div>
+                <!-- Alerta dinámica -->
+                <div v-if="alertaCatalogo.mensaje" :class="['alerta-dinamica', alertaCatalogo.tipo]">
+                    {{ alertaCatalogo.mensaje }}
+                </div>
+            </form>
+
+            <!-- Listado dinámico de mascotas con botones de acción -->
+            <ul class="catalogo" style="margin-top: 32px;">
+                <li class="animal" v-for="m in mascotasFiltradas" :key="m.id">
+                    <div class="foto" aria-hidden="true">{{ m.emoji }}</div>
+                    <div class="datos">
+                        <h3>{{ m.nombre }}</h3>
+                        <span :class="['estado', m.estado]">{{ capitalizar(m.estado) }}</span>
+                        <p>{{ capitalizar(m.especie) }} · {{ m.edad }} · {{ capitalizar(m.tamano) }}</p>
+                        <p>{{ m.centro }} ({{ m.ciudad }})</p>
+                        
+                        <!-- Botones de acción en cada tarjeta -->
+                        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: auto;">
+                            <button type="button" class="boton" @click="seleccionarMascota(m)">Ver más / Adoptar</button>
+                            <button type="button" class="boton secundario" @click="prepararModificacion(m)">Modificar ficha</button>
+                        </div>
+                    </div>
+                </li>
+                <li v-if="mascotasFiltradas.length === 0" style="grid-column: 1/-1; text-align: center; padding: 20px;">
+                    No se encontraron mascotas que coincidan con la búsqueda.
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- SECCIÓN DE MODIFICACIÓN DE FICHA -->
+    <section id="seccion-modificar" v-if="mascotaEditando" style="background-color: var(--suave);">
+        <div class="contenedor">
+            <h2>Modificar Ficha de Mascota</h2>
+            <form class="tarjeta-form" @submit.prevent="guardarModificacionMascota">
+                <h3>Editando a: {{ mascotaEditando.nombre }}</h3>
+                <div class="fila">
+                    <div>
+                        <label for="edit-nombre">Nombre</label>
+                        <input type="text" id="edit-nombre" v-model="mascotaEditando.nombre" required>
+                    </div>
+                    <div>
+                        <label for="edit-especie">Especie</label>
+                        <select id="edit-especie" v-model="mascotaEditando.especie">
+                            <option value="perro">Perro</option>
+                            <option value="gato">Gato</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="edit-edad">Edad</label>
+                        <select id="edit-edad" v-model="mascotaEditando.edad" required>
+                            <option value="" disabled>Selecciona la edad</option>
+                            <option value="0 - 3 meses">0 - 3 meses</option>
+                            <option value="4 - 7 meses">4 - 7 meses</option>
+                            <option value="8 - 11 meses">8 - 11 meses</option>
+                            <option v-for="n in 20" :key="n" :value="n + (n === 1 ? ' año' : ' años')">
+                                {{ n }} {{ n === 1 ? 'año' : 'años' }}
+                            </option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="edit-tamano">Tamaño</label>
+                        <select id="edit-tamano" v-model="mascotaEditando.tamano">
+                            <option value="chico">Chico</option>
+                            <option value="mediano">Mediano</option>
+                            <option value="grande">Grande</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label for="edit-desc">Descripción</label>
+                    <textarea id="edit-desc" v-model="mascotaEditando.descripcion" required></textarea>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button type="submit" class="boton">Guardar Cambios</button>
+                    <button type="button" class="boton secundario" @click="cancelarModificacion">Cancelar</button>
+                </div>
+                <div v-if="alertaEdicion.mensaje" :class="['alerta-dinamica', alertaEdicion.tipo]" style="margin-top: 10px;">
+                    {{ alertaEdicion.mensaje }}
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- SECCIÓN DE SOLICITUD DE ADOPCIÓN -->
+    <section id="ficha">
+        <div class="contenedor">
+            <h2>Solicitud de Adopción</h2>
+            <div class="grid-2">
+                
+                <!-- Ficha informativa dinámica -->
+                <div class="ficha" v-if="mascotaSeleccionada">
+                    <div class="foto" aria-hidden="true">{{ mascotaSeleccionada.emoji }}</div>
+                    <div>
+                        <h3>Adoptando a {{ mascotaSeleccionada.nombre }}</h3>
+                        <span :class="['estado', mascotaSeleccionada.estado]">{{ capitalizar(mascotaSeleccionada.estado) }}</span>
+                        <p><strong>Especie:</strong> {{ capitalizar(mascotaSeleccionada.especie) }} · <strong>Edad:</strong> {{ mascotaSeleccionada.edad }}</p>
+                        <p><strong>Ubicación:</strong> {{ mascotaSeleccionada.centro }} ({{ mascotaSeleccionada.ciudad }})</p>
+                        <p style="margin-top: 8px; color: var(--primario-oscuro);"><em>"{{ mascotaSeleccionada.descripcion }}"</em></p>
+                    </div>
+                </div>
+
+                <!-- Ficha por defecto -->
+                <div class="ficha" v-else>
+                    <div class="foto" aria-hidden="true">🐾</div>
+                    <div>
+                        <h3>Proceso Responsable</h3>
+                        <span class="estado disponible">Requisitos</span>
+                        <p>Selecciona una mascota del catálogo superior haciendo clic en "Ver más / Adoptar" para iniciar su proceso personalizado.</p>
+                    </div>
+                </div>
+
+                <!-- Formulario de Solicitud -->
+                <form class="tarjeta-form" @submit.prevent="procesarSolicitud">
+                    <h3>Formulario de Adopción</h3>
+                    <div>
+                        <label for="sol-nombre">Nombre completo</label>
+                        <input type="text" id="sol-nombre" v-model="solicitud.nombre" required placeholder="Tu nombre">
+                    </div>
+                    <div>
+                        <label for="sol-correo">Correo electrónico</label>
+                        <input type="email" id="sol-correo" v-model="solicitud.correo" required placeholder="correo@ejemplo.com">
+                    </div>
+                    <div>
+                        <label for="sol-telefono">Teléfono de contacto</label>
+                        <input type="tel" id="sol-telefono" v-model="solicitud.telefono" required placeholder="10 dígitos">
+                    </div>
+                    <div>
+                        <label for="sol-vivienda">Tipo de vivienda</label>
+                        <select id="sol-vivienda" v-model="solicitud.vivienda" @change="evaluarVivienda">
+                            <option value="casa">Casa</option>
+                            <option value="departamento">Departamento</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="sol-motivo">¿Por qué deseas adoptar?</label>
+                        <textarea id="sol-motivo" v-model="solicitud.motivo" required placeholder="Cuéntanos tus razones y el espacio que le ofrecerás"></textarea>
+                    </div>
+                    <div>
+                        <button type="submit" class="boton">Enviar solicitud</button>
+                    </div>
+                    <div v-if="alertaSolicitud.mensaje" :class="['alerta-dinamica', alertaSolicitud.tipo]">
+                        {{ alertaSolicitud.mensaje }}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+
+</div>
+
+</main>
+
+<footer>
+    <div class="contenedor">
+        <p><a href="#top">Volver arriba</a> · Huellitas de amor</p>
+    </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,654 @@
+/* ==========================================================
+   adopcion.css  →  Adoptantes.html
+   Tema: azul y rosa
+   ========================================================== */
+
+/* ---------- 1. VARIABLES ---------- */
+:root {
+    --primario:        #3558C8;
+    --primario-oscuro: #223A8A;
+    --suave:           #EAF0FF;
+    --suave-fuerte:    #CFDCFF;
+    --acento:          #FF8FB1;
+    --acento-2:        #FFC83D;
+    --tinta:           #1C2240;
+    --gris:            #4F5878;
+    --borde:           #B8C8F5;
+    --radio:           18px;
+}
+
+
+/* ==========================================================
+   2. MODELO DE CAJA (box model)
+   Cada elemento es una caja formada, de adentro hacia afuera, por:
+
+        ┌──────────────── margin ────────────────┐   ← separación EXTERNA
+        │  ┌──────────── border ──────────────┐  │   ← línea del borde
+        │  │  ┌──────── padding ──────────┐   │  │   ← espacio INTERNO
+        │  │  │        content            │   │  │   ← texto, imagen (width x height)
+        │  │  └───────────────────────────┘   │  │
+        │  └──────────────────────────────────┘  │
+        └────────────────────────────────────────┘
+
+   Con box-sizing: border-box, el width/height ya incluye
+   padding + border, así que las cajas no se desbordan.
+   ========================================================== */
+
+/* Escala de espacios: todos los margin y padding salen de aquí
+   para que la separación sea uniforme en toda la página. */
+:root {
+    --espacio-xs: 8px;
+    --espacio-s:  16px;
+    --espacio-m:  24px;
+    --espacio-l:  40px;
+    --espacio-xl: 64px;
+    --borde-fino: 2px;
+    --borde-grueso: 3px;
+}
+
+* {
+    box-sizing: border-box;   /* width = content + padding + border */
+}
+
+
+/* ---------- 3. ESTILOS BASE (elementos) ---------- */
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 90px;
+}
+
+body {
+    margin: 0;                /* quita el margin por defecto del navegador */
+    padding: 0;
+    font-family: 'Nunito', 'Segoe UI', Arial, sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    color: var(--tinta);
+    background-color: var(--suave);
+    background-image: url("img/huellas.svg");
+}
+
+h1,
+h2,
+h3 {
+    margin: 0 0 var(--espacio-s);   /* margin: solo abajo */
+    padding: 0;
+    font-family: 'Baloo 2', 'Nunito', 'Segoe UI', sans-serif;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--primario-oscuro);
+}
+
+h1 { font-size: clamp(2.4rem, 5.5vw, 3.8rem); }
+h2 { font-size: 2.1rem; }
+h3 { font-size: 1.4rem; }
+
+p {
+    margin: 0 0 var(--espacio-s);
+    max-width: 70ch;          /* limita el ancho del content para leer mejor */
+}
+
+ul,
+ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+a {
+    color: var(--primario);
+    text-underline-offset: 3px;
+}
+
+a:hover {
+    color: var(--primario-oscuro);
+}
+
+:focus-visible {
+    outline: 3px solid var(--primario-oscuro);
+    outline-offset: 2px;
+}
+
+strong {
+    font-weight: 800;
+}
+
+/* Contenedor central: width + max-width + margin auto = centrado */
+.contenedor {
+    width: 100%;
+    max-width: 1100px;        /* límite del content */
+    margin: 0 auto;           /* centra la caja horizontalmente */
+    padding: 0 var(--espacio-m);   /* aire a los lados en pantallas chicas */
+}
+
+.sr-only {
+    position: absolute;
+    left: -9999px;
+}
+
+
+/* ---------- 4. ENCABEZADO Y MENÚ ---------- */
+header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin: 0;
+    padding: var(--espacio-xs) 0;
+    border-bottom: 5px solid var(--acento);
+    background-color: var(--primario-oscuro);
+}
+
+header .contenedor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-s);
+}
+
+.marca {
+    font-family: 'Baloo 2', 'Nunito', sans-serif;
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: #ffffff;
+    text-decoration: none;
+}
+
+.marca:hover {
+    color: var(--acento);
+}
+
+nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+nav a {
+    display: block;
+    padding: 8px 18px;                 /* espacio interno del botón del menú */
+    border: var(--borde-fino) solid transparent;   /* borde invisible: evita que "salte" al activarse */
+    border-radius: 999px;
+    font-weight: 800;
+    color: #ffffff;
+    text-decoration: none;
+}
+
+nav a:hover {
+    background-color: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+nav a[aria-current="page"] {
+    border-color: var(--acento);
+    background-color: var(--acento);
+    color: var(--tinta);
+}
+
+header :focus-visible {
+    outline-color: #ffffff;
+}
+
+
+/* ---------- 5. SECCIONES Y TÍTULOS ---------- */
+section {
+    margin: 0;
+    padding: var(--espacio-xl) 0;      /* 64px arriba y abajo de cada sección */
+}
+
+/* Las secciones pares van sobre blanco para separar visualmente */
+section:nth-of-type(even) {
+    background-color: #ffffff;
+}
+
+section h2 {
+    display: inline-block;
+    margin: 0 0 var(--espacio-l);      /* separa el título del contenido */
+    padding: 0 var(--espacio-xs) var(--espacio-xs) 0;
+    border-bottom: 5px solid var(--acento);
+}
+
+section h2::before {
+    content: "🐾 ";
+}
+
+section h3 {
+    margin-top: var(--espacio-l);
+}
+
+section h3:first-child {
+    margin-top: 0;
+}
+
+
+/* ---------- 6. BOTONES ---------- */
+.boton {
+    display: inline-block;
+    min-height: 44px;                  /* alto mínimo cómodo para tocar */
+    padding: 10px 26px;
+    border: var(--borde-fino) solid var(--primario);
+    border-radius: 999px;
+    background-color: var(--primario);
+    box-shadow: 0 4px 0 var(--primario-oscuro);
+    font: inherit;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #ffffff;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.boton:hover {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 var(--primario-oscuro);
+    color: #ffffff;
+}
+
+.boton.secundario {
+    background-color: #ffffff;
+    box-shadow: 0 4px 0 var(--primario);
+    color: var(--primario);
+}
+
+.boton.secundario:hover {
+    box-shadow: 0 2px 0 var(--primario);
+    color: var(--primario-oscuro);
+}
+
+
+/* ---------- 7. FORMULARIOS ---------- */
+.tarjeta-form {
+    display: grid;
+    gap: var(--espacio-m);
+    width: 100%;
+    margin: 0 0 var(--espacio-l);      /* separación externa con lo que sigue */
+    padding: var(--espacio-l);         /* 40px de aire dentro de la tarjeta */
+    border: var(--borde-fino) solid var(--primario);
+    border-radius: var(--radio);
+    background-color: #ffffff;
+    box-shadow: 6px 6px 0 var(--acento);
+}
+
+section:nth-of-type(even) .tarjeta-form {
+    background-color: var(--suave);
+}
+
+.tarjeta-form h3 {
+    margin: 0;
+}
+
+label {
+    display: block;
+    margin: 0 0 6px;                   /* separa la etiqueta de su campo */
+    font-weight: 800;
+    color: var(--primario-oscuro);
+}
+
+input,
+select,
+textarea {
+    display: block;
+    width: 100%;
+    min-height: 48px;                  /* height uniforme en todos los campos */
+    padding: 12px 14px;
+    border: var(--borde-fino) solid var(--borde);
+    border-radius: 12px;
+    background-color: #ffffff;
+    font: inherit;
+    color: var(--tinta);
+}
+
+textarea {
+    min-height: 140px;
+    resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--primario);
+    outline: 3px solid var(--suave-fuerte);
+}
+
+.tarjeta-form button + button {
+    margin-left: var(--espacio-xs);
+}
+
+
+.fila {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--espacio-m);
+}
+
+input[type="file"] {
+    padding: 10px;
+}
+
+
+
+/* ---------- ESTADOS (etiquetas) ---------- */
+.estado {
+    display: inline-block;
+    align-self: flex-start;
+    margin: 0;
+    padding: 2px 14px;
+    border: var(--borde-fino) solid transparent;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 800;
+}
+
+.disponible {
+    border-color: #8FD3A8;
+    background-color: #CDEFD8;
+    color: #0F4A28;
+}
+
+.proceso {
+    border-color: #F2C14E;
+    background-color: #FFE3A3;
+    color: #5E3900;
+}
+
+.adoptado {
+    border-color: #C5CACD;
+    background-color: #E3E6E8;
+    color: #374151;
+}
+
+
+/* ---------- TABLAS ---------- */
+.tabla-scroll {
+    width: 100%;
+    margin: 0 0 var(--espacio-m);
+    overflow-x: auto;                  /* si no cabe, la tabla se desplaza dentro de su caja */
+    border: var(--borde-grueso) solid var(--primario);
+    border-radius: var(--radio);
+    background-color: #ffffff;
+    box-shadow: 6px 6px 0 var(--suave-fuerte);
+}
+
+table {
+    width: 100%;
+    min-width: 520px;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 14px var(--espacio-s);
+    border-bottom: 1px solid var(--borde);
+    text-align: left;
+}
+
+thead th {
+    background-color: var(--primario);
+    font-weight: 800;
+    color: #ffffff;
+}
+
+tbody tr:nth-child(even) {
+    background-color: var(--suave);
+}
+
+tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+td .boton {
+    margin: 2px 6px 2px 0;
+}
+
+
+/* ---------- PASOS NUMERADOS ---------- */
+.pasos {
+    display: grid;
+    gap: var(--espacio-s);
+    width: 100%;
+    max-width: 780px;
+    margin: 0 0 var(--espacio-l);
+    padding: 0;
+    counter-reset: paso;
+}
+
+.pasos li {
+    position: relative;
+    margin: 0;
+    padding: var(--espacio-s) var(--espacio-m) var(--espacio-s) 72px;   /* 72px a la izq. para el número */
+    border: var(--borde-fino) solid var(--primario);
+    border-radius: var(--radio);
+    background-color: #ffffff;
+    counter-increment: paso;
+}
+
+.pasos li::before {
+    content: counter(paso);
+    position: absolute;
+    top: 50%;
+    left: var(--espacio-s);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    margin-top: -21px;
+    border-radius: 50%;
+    background-color: var(--acento);
+    font-family: 'Baloo 2', 'Nunito', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--tinta);
+}
+
+/* ---------- 8. CATÁLOGO Y FICHA ---------- */
+.catalogo {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: var(--espacio-l);
+}
+
+/* Tarjeta de cada mascota */
+.animal {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;                        /* sin padding: la foto llega hasta el borde */
+    border: var(--borde-grueso) solid var(--primario);
+    border-radius: 24px;
+    background-color: #ffffff;
+    box-shadow: 6px 6px 0 var(--primario);
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.animal:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: 9px 9px 0 var(--primario);
+}
+
+/* Foto: width y height fijos para que todas las tarjetas midan igual */
+.foto {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 180px;
+    margin: 0;
+    background-color: var(--suave-fuerte);
+    font-size: 5rem;
+    text-align: center;
+}
+
+img.foto {
+    display: block;
+    aspect-ratio: 1 / 1;
+    height: auto;
+    object-fit: cover;
+}
+
+.datos {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: var(--espacio-s) 20px 20px;
+    border-top: var(--borde-grueso) solid var(--primario);
+}
+
+.datos h3 {
+    margin: 0;
+}
+
+.datos p {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--gris);
+}
+
+.datos .boton {
+    align-self: flex-start;
+    margin-top: auto;
+}
+
+/* Las mascotas ya adoptadas se ven apagadas */
+.animal:has(.adoptado) img.foto {
+    opacity: 0.55;
+    filter: grayscale(1);
+}
+
+/* Ficha de detalle */
+.ficha {
+    display: grid;
+    grid-template-columns: minmax(200px, 340px) 1fr;
+    gap: var(--espacio-l);
+    align-items: center;
+    margin: 0 0 var(--espacio-m);
+    padding: var(--espacio-m);
+    border: var(--borde-grueso) solid var(--primario);
+    border-radius: 28px;
+    background-color: var(--suave-fuerte);
+    box-shadow: 8px 8px 0 var(--acento);
+}
+
+.ficha .foto {
+    height: 300px;
+    overflow: hidden;
+    border: 4px solid #ffffff;
+    border-radius: 24px;
+    font-size: 8rem;
+}
+
+dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px var(--espacio-m);
+    margin: var(--espacio-s) 0;
+    padding: 0;
+}
+
+dt {
+    font-weight: 800;
+    color: var(--primario-oscuro);
+}
+
+dd {
+    margin: 0;
+}
+
+
+/* ---------- PIE DE PÁGINA ---------- */
+footer {
+    margin: 0;
+    padding: var(--espacio-l) 0;
+    border-top: 5px solid var(--acento);
+    background-color: var(--primario-oscuro);
+    text-align: center;
+    color: #ffffff;
+}
+
+footer p {
+    margin: 0 auto;
+}
+
+footer a {
+    font-weight: 800;
+    color: #ffffff;
+}
+
+footer p::before {
+    content: "🐾 ";
+}
+
+footer :focus-visible {
+    outline-color: #ffffff;
+}
+
+
+
+/* ---------- 9. PANTALLAS PEQUEÑAS ---------- */
+@media (max-width: 800px) {
+    :root {
+        --espacio-l:  28px;            /* se reducen los espacios grandes */
+        --espacio-xl: 44px;
+    }
+
+    .ficha {
+        grid-template-columns: 1fr;
+        padding: var(--espacio-s);
+    }
+
+    .ficha .foto {
+        height: 220px;
+    }
+
+    header .contenedor {
+        justify-content: center;
+    }
+
+    .tarjeta-form {
+        padding: var(--espacio-m);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .animal,
+    .boton {
+        transition: none;
+    }
+}
+
+/* ==========================================================
+   10. ALERTAS DINÁMICAS (Vue.js - Éxito / Advertencia)
+   ========================================================== */
+.alerta-dinamica {
+    padding: 12px 16px;
+    margin-top: 15px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    text-align: center;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+/* Alerta de Éxito / Casa (Fondo verde suave con texto verde oscuro) */
+.alerta-dinamica.exito {
+    background-color: #d4edda !important;
+    color: #155724 !important;
+    border: 1px solid #c3e6cb !important;
+}
+
+/* Alerta de Advertencia / Departamento / Seguridad (Fondo amarillo/naranja con texto oscuro) */
+.alerta-dinamica.error {
+    background-color: #fff3cd !important;
+    color: #856404 !important;
+    border: 1px solid #ffeeba !important;
+}

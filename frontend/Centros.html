@@ -1,0 +1,247 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Panel de control para centros de adopción en la plataforma Huellitas de amor.">
+    <title>Para Centros | Huellitas de amor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap">
+    <link rel="stylesheet" href="Panel centros.css">
+    
+    <!-- EVITAR PARPADEO AL CARGAR PLANTILLAS VUE -->
+    <style>
+        [v-cloak] { display: none !important; }
+    </style>
+
+    <!-- Cargar Vue.js 3 desde archivo local con defer -->
+    <script src="vue.global.js" defer></script>
+    <script src="scripts.js" defer></script>
+
+</head>
+<body id="top">
+
+<!-- ENCABEZADO Y MENÚ -->
+<header>
+    <div class="contenedor">
+        <a class="marca" href="Paginaprincipal.html">🐾 Huellitas de amor</a>
+        <nav aria-label="Menú principal">
+            <ul>
+                <li><a href="Paginaprincipal.html">Inicio</a></li>
+                <li><a href="Adoptantes.html">Adoptar</a></li>
+                <li><a href="Centros.html" aria-current="page">Para centros</a></li>
+                <li><a href="Paginaprincipal.html#acceso">Ingresar</a></li>
+            </ul>
+        </nav>
+    </div>
+</header>
+
+<main>
+
+<div id="app-centro" v-cloak>
+
+    <!-- SECCIÓN DE INFORMACIÓN INSTITUCIONAL DEL SERVIDOR BACKEND -->
+    <section style="background-color: var(--suave); padding: 20px 0; border-bottom: 1px solid var(--borde);">
+        <div class="contenedor">
+            <div style="background: white; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                <h4 style="margin: 0 0 5px 0; color: var(--primario-oscuro);">🌐 Estado de Conexión con el Backend</h4>
+                <p style="margin: 0; font-size: 0.95rem;" v-if="centroInfo.nombreCentro">
+                    Conectado a: <strong>{{ centroInfo.nombreCentro }}</strong> (Ubicación: {{ centroInfo.ubicacion }}) · <em>{{ centroInfo.estadoSistema }}</em>
+                </p>
+                <p style="margin: 0; font-size: 0.95rem; color: #666;" v-else>
+                    Sincronizando datos con el servidor Node.js en <code>http://localhost:3000</code>...
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECCIÓN: LISTADO DE SOLICITUDES DE ADOPCIÓN RECIBIDAS (DESDE BACKEND) -->
+    <section style="padding: 40px 0; background-color: #fff;">
+        <div class="contenedor">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                <div>
+                    <h2>📋 Solicitudes de Adopción Recibidas</h2>
+                    <p style="margin: 0; color: var(--gris);">Monitoreo en tiempo real de las solicitudes procesadas por el servidor.</p>
+                </div>
+                <button type="button" class="boton secundario" @click="obtenerSolicitudes" style="padding: 8px 16px; font-size: 0.9rem;">
+                    🔄 Actualizar Solicitudes
+                </button>
+            </div>
+
+            <div style="background: var(--suave); padding: 20px; border-radius: 12px; border: 1px solid var(--borde);">
+                <div v-if="listaSolicitudes.length === 0" style="text-align: center; padding: 30px; color: var(--gris);">
+                    No hay solicitudes de adopción registradas en el servidor por el momento.
+                </div>
+
+                <div v-else style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.95rem; background: white; border-radius: 8px; overflow: hidden;">
+                        <thead>
+                            <tr style="background-color: var(--primario-oscuro); color: white;">
+                                <th style="padding: 12px;">Fecha</th>
+                                <th style="padding: 12px;">Solicitante</th>
+                                <th style="padding: 12px;">Mascota de Interés</th>
+                                <th style="padding: 12px;">Contacto</th>
+                                <th style="padding: 12px;">Vivienda</th>
+                                <th style="padding: 12px;">Prioridad</th>
+                                <th style="padding: 12px;">Estatus</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="sol in listaSolicitudes" :key="sol.id" style="border-bottom: 1px solid var(--borde);">
+                                <td style="padding: 12px; font-size: 0.85rem; color: var(--gris);">{{ sol.fecha }}</td>
+                                <td style="padding: 12px;"><strong>{{ sol.nombre }}</strong></td>
+                                <td style="padding: 12px;">
+                                    <span style="background: var(--suave); padding: 4px 8px; border-radius: 4px; font-weight: bold; color: var(--primario-oscuro);">
+                                        {{ sol.mascotaNombre }}
+                                    </span>
+                                </td>
+                                <td style="padding: 12px; font-size: 0.9rem;">
+                                    <div>📧 {{ sol.correo }}</div>
+                                    <div>📞 {{ sol.telefono }}</div>
+                                </td>
+                                <td style="padding: 12px; text-transform: capitalize;">{{ sol.vivienda }}</td>
+                                <td style="padding: 12px;">
+                                    <span :style="{ background: sol.prioridad === 'alta' ? '#d4edda' : '#fff3cd', color: sol.prioridad === 'alta' ? '#155724' : '#856404', padding: '4px 8px', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 'bold' }">
+                                        {{ sol.prioridad.toUpperCase() }}
+                                    </span>
+                                </td>
+                                <td style="padding: 12px;">
+                                    <span style="background: #e2f0d9; color: #385723; padding: 4px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: bold;">
+                                        {{ sol.estatus }}
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECCIÓN DE PUBLICACIÓN DE MASCOTAS -->
+    <section id="publicar" style="background-color: var(--suave);">
+        <div class="contenedor">
+            <h2>Panel de Centros: Publicar Nueva Mascota</h2>
+            <p>Registra un nuevo animal cargando una imagen desde tu explorador (convertida de forma segura a texto plano).</p>
+
+            <form class="tarjeta-form" @submit.prevent="publicarMascota" style="max-width: 700px; margin: 20px auto 0 auto;">
+                <div class="fila">
+                    <div>
+                        <label for="centro-nombre">Nombre de la mascota</label>
+                        <input type="text" id="centro-nombre" v-model="nuevaMascota.nombre" required placeholder="Ej. Max">
+                    </div>
+                    <div>
+                        <label for="centro-especie">Especie</label>
+                        <select id="centro-especie" v-model="nuevaMascota.especie">
+                            <option value="perro">Perro</option>
+                            <option value="gato">Gato</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="fila">
+                    <div>
+                        <label for="centro-raza">Raza</label>
+                        <input type="text" id="centro-raza" v-model="nuevaMascota.raza" required placeholder="Ej. Mestizo">
+                    </div>
+                    <div>
+                        <label for="centro-edad">Edad</label>
+                        <select id="centro-edad" v-model="nuevaMascota.edad" required>
+                            <option value="" disabled>Selecciona la edad</option>
+                            <option value="0 - 3 meses">0 - 3 meses</option>
+                            <option value="4 - 7 meses">4 - 7 meses</option>
+                            <option value="8 - 11 meses">8 - 11 meses</option>
+                            <option v-for="n in 20" :key="n" :value="n + (n === 1 ? ' año' : ' años')">
+                                {{ n }} {{ n === 1 ? 'año' : 'años' }}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="fila">
+                    <div>
+                        <label for="centro-tamano">Tamaño</label>
+                        <select id="centro-tamano" v-model="nuevaMascota.tamano">
+                            <option value="chico">Chico</option>
+                            <option value="mediano">Mediano</option>
+                            <option value="grande">Grande</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="centro-archivo">Fotografía de la mascota (Archivo local)</label>
+                        <input type="file" id="centro-archivo" accept="image/*" @change="procesarArchivoImagen" style="padding: 10px; background: white; border-radius: 8px; border: 1px solid var(--borde);">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="centro-desc">Descripción y personalidad</label>
+                    <textarea id="centro-desc" v-model="nuevaMascota.descripcion" required placeholder="Escribe características..."></textarea>
+                </div>
+
+                <div>
+                    <button type="submit" class="boton">Publicar Mascota</button>
+                </div>
+
+                <div v-if="alertaCentro.mensaje" :class="['alerta-dinamica', alertaCentro.tipo]" style="margin-top: 15px;">
+                    {{ alertaCentro.mensaje }}
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- SECCIÓN DE GESTIÓN -->
+    <section id="gestion">
+        <div class="contenedor">
+            <h2>Mascotas Registradas por el Centro</h2>
+            <p>Visualiza y administra los registros actuales.</p>
+
+            <ul class="catalogo" style="list-style: none; padding: 0; margin-top: 25px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px;">
+                <li class="animal" v-for="m in listaMascotas" :key="m.id" style="background: white; border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
+                    <div class="foto" aria-hidden="true" style="width: 100%; height: 180px; overflow: hidden; display: flex; align-items: center; justify-content: center; background-color: var(--suave); font-size: 3.5rem; flex-shrink: 0;">
+                        <img v-if="m.imagenUrl" :src="m.imagenUrl" :alt="'Foto de ' + m.nombre" style="width: 100%; height: 100%; object-fit: cover; display: block;" @error="m.imagenUrl = ''">
+                        <span v-else style="line-height: 1;">{{ m.emoji }}</span>
+                    </div>
+                    <div class="datos" style="padding: 16px; display: flex; flex-direction: column; flex: 1;">
+                        <h3 style="margin: 0 0 8px 0;">{{ m.nombre }}</h3>
+                        <span :class="['estado', m.estado]" style="align-self: flex-start;">{{ capitalizar(m.estado) }}</span>
+                        <p style="margin: 10px 0 4px 0;">{{ capitalizar(m.especie) }} · {{ m.edad }} · {{ capitalizar(m.tamano) }}</p>
+                        <p style="margin: 0 0 12px 0;"><strong>Raza:</strong> {{ m.raza }}</p>
+                        
+                        <div style="margin-top: auto;">
+                            <button type="button" class="boton secundario" @click.stop.prevent="pedirConfirmacionEliminar(m)" style="background-color: #ff8fb1; border-color: #ff8fb1; color: #1c2240; width: 100%;">
+                                Eliminar Registro
+                            </button>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- VENTANA MODAL DINÁMICA DE CONFIRMACIÓN DE ELIMINACIÓN -->
+    <div v-if="mascotaAEliminar !== null" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; z-index: 999999;">
+        <div style="background: white; padding: 30px; border-radius: 12px; max-width: 420px; width: 90%; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3);" @click.stop>
+            <h3 style="color: var(--primario-oscuro); margin-bottom: 10px; font-size: 1.4rem;">¿Estás seguro de eliminar?</h3>
+            <p style="margin-bottom: 20px; color: var(--gris); font-size: 1rem;">Vas a eliminar a <strong>{{ mascotaAEliminar.nombre }}</strong> permanentemente del catálogo.</p>
+            <div style="display: flex; gap: 12px; justify-content: center;">
+                <button type="button" class="boton" @click.stop.prevent="ejecutarEliminacion" style="background-color: #ff4d4d; border-color: #ff4d4d; color: white;">Sí, eliminar</button>
+                <button type="button" class="boton secundario" @click.stop.prevent="cancelarEliminacion">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+</main>
+
+<footer>
+    <div class="contenedor">
+        <p><a href="#top">Volver arriba</a> · Huellitas de amor</p>
+    </div>
+</footer>
+
+</body>
+</html>
