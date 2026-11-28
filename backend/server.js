@@ -2,12 +2,12 @@
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '.env') });
+require('dotenv').config();
 const db = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const INTEROP_ENDPOINT_URL = process.env.INTEROP_ENDPOINT_URL || 'https://jsonplaceholder.typicode.com/posts';
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
@@ -71,45 +71,7 @@ const formatearSolicitud = (row) => ({
 });
 
 // ==========================================
-// HEALTHCHECK Y DIAGNÓSTICO DE BASE DE DATOS
-// ==========================================
-app.get('/api/health', async (req, res) => {
-    try {
-        await db.query('SELECT 1');
-        return res.status(200).json({
-            ok: true,
-            servicio: "Huellitas de Amor API",
-            baseDatos: "Conectada"
-        });
-    } catch (error) {
-        return res.status(500).json({
-            ok: false,
-            servicio: "Huellitas de Amor API",
-            baseDatos: "Error de conexión",
-            detalle: error.message
-        });
-    }
-});
-
-app.get('/api/debug-db', async (req, res) => {
-    try {
-        const [[info]] = await db.query(
-            'SELECT DATABASE() AS dbActual, @@hostname AS hostActual, @@version AS versionServidor, USER() AS usuarioActual'
-        );
-        const [tablas] = await db.query('SHOW TABLES');
-        return res.status(200).json({ ok: true, info, tablas });
-    } catch (error) {
-        return res.status(500).json({
-            ok: false,
-            error: error.message,
-            sqlMessage: error.sqlMessage,
-            code: error.code
-        });
-    }
-});
-
-// ==========================================
-// USUARIOS: REGISTRO Y LOGIN
+// USUARIOS: REGISTRO Y LOGIN EN MYSQL
 // ==========================================
 app.post('/api/registro', async (req, res) => {
     const { nombre, correo, password, rol } = req.body;
@@ -159,7 +121,7 @@ app.post('/api/registro', async (req, res) => {
 
         return res.status(201).json({
             exito: true,
-            mensaje: `¡Cuenta creada y guardada para ${String(nombre).trim()}!`,
+            mensaje: `¡Cuenta creada y guardada en MySQL para ${String(nombre).trim()}!`,
             usuario: {
                 id: result.insertId,
                 nombre: String(nombre).trim(),
@@ -168,7 +130,7 @@ app.post('/api/registro', async (req, res) => {
             }
         });
     } catch (error) {
-        console.error('Error al registrar usuario:', error);
+        console.error('Error al registrar usuario en MySQL:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al guardar el usuario en la base de datos."
@@ -215,7 +177,7 @@ app.post('/api/login', async (req, res) => {
             usuario: rows[0]
         });
     } catch (error) {
-        console.error('Error al iniciar sesión:', error);
+        console.error('Error al iniciar sesión en MySQL:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al validar credenciales en la base de datos."
@@ -238,7 +200,7 @@ app.get('/api/centro-info', async (req, res) => {
             nombre_centro: "Centro Patitas de Tláhuac",
             ubicacion: "Alcaldía Tláhuac, CDMX",
             horario: "Lunes a Sábado de 10:00 AM a 5:00 PM",
-            estado_sistema: "Operativo"
+            estado_sistema: "Operativo y conectado a MySQL"
         };
 
         return res.status(200).json({
@@ -249,7 +211,7 @@ app.get('/api/centro-info', async (req, res) => {
             estadoSistema: centroBase.estado_sistema
         });
     } catch (error) {
-        console.error('Error al consultar información del centro:', error);
+        console.error('Error al consultar información del centro en MySQL:', error);
         return res.status(500).json({
             error: "Error interno al consultar la información del centro en la base de datos."
         });
@@ -257,7 +219,7 @@ app.get('/api/centro-info', async (req, res) => {
 });
 
 // ==========================================
-// MASCOTAS: CRUD
+// MASCOTAS: CRUD EN MYSQL
 // ==========================================
 app.get('/api/mascotas', async (req, res) => {
     try {
@@ -270,7 +232,7 @@ app.get('/api/mascotas', async (req, res) => {
             datos
         });
     } catch (error) {
-        console.error('Error al obtener mascotas:', error);
+        console.error('Error al obtener mascotas desde MySQL:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al consultar las mascotas en la base de datos."
@@ -357,11 +319,11 @@ app.post('/api/mascotas', async (req, res) => {
 
         return res.status(201).json({
             exito: true,
-            mensaje: `¡Mascota "${objetoCreado.nombre}" registrada con éxito!`,
+            mensaje: `¡Mascota "${objetoCreado.nombre}" registrada con éxito en MySQL!`,
             objetoCreado
         });
     } catch (error) {
-        console.error('Error al insertar mascota:', error);
+        console.error('Error al insertar mascota en MySQL:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al guardar la mascota en la base de datos."
@@ -427,11 +389,11 @@ app.put('/api/mascotas/:id', async (req, res) => {
 
         return res.status(200).json({
             exito: true,
-            mensaje: "Registro modificado correctamente.",
+            mensaje: "Registro modificado correctamente en MySQL.",
             objetoActualizado
         });
     } catch (error) {
-        console.error('Error al actualizar mascota:', error);
+        console.error('Error al actualizar mascota en MySQL:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error interno al actualizar el registro en la base de datos."
@@ -462,11 +424,11 @@ app.delete('/api/mascotas/:id', async (req, res) => {
 
         return res.status(200).json({
             exito: true,
-            mensaje: `Mascota "${eliminada.nombre}" eliminada correctamente de la base de datos.`,
+            mensaje: `Mascota "${eliminada.nombre}" eliminada correctamente de MySQL.`,
             objetoEliminado: eliminada
         });
     } catch (error) {
-        console.error('Error al eliminar mascota:', error);
+        console.error('Error al eliminar mascota en MySQL:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al eliminar el registro de la base de datos."
@@ -475,7 +437,7 @@ app.delete('/api/mascotas/:id', async (req, res) => {
 });
 
 // ==========================================
-// ANÁLISIS ESTADÍSTICO
+// ANÁLISIS ESTADÍSTICO DESDE MYSQL
 // ==========================================
 app.get('/api/mascotas-estadisticas/analisis', async (req, res) => {
     try {
@@ -505,7 +467,7 @@ app.get('/api/mascotas-estadisticas/analisis', async (req, res) => {
             }
         });
     } catch (error) {
-        console.error('Error al generar estadísticas:', error);
+        console.error('Error al generar estadísticas desde MySQL:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error al generar estadísticas desde la base de datos."
@@ -514,7 +476,7 @@ app.get('/api/mascotas-estadisticas/analisis', async (req, res) => {
 });
 
 // ==========================================
-// SOLICITUDES DE ADOPCIÓN
+// SOLICITUDES DE ADOPCIÓN EN MYSQL + INTEROPERABILIDAD (ACTIVIDAD 4)
 // ==========================================
 app.get('/api/solicitudes', async (req, res) => {
     try {
@@ -527,7 +489,7 @@ app.get('/api/solicitudes', async (req, res) => {
             solicitudes
         });
     } catch (error) {
-        console.error('Error al consultar solicitudes:', error);
+        console.error('Error al consultar solicitudes en MySQL:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al consultar las solicitudes de adopción."
@@ -565,7 +527,7 @@ app.post('/api/evaluar-solicitud', async (req, res) => {
             prioridadProceso = "alta";
             break;
         case "departamento":
-            recomendacionVivienda = "🏢 Escenario condicional: Se recomienda mascota chica/mediana para departamento.";
+            recomendacionVivienda = "🏢 Escenario condicional: Se recomienda mascota de talla chica/mediana.";
             prioridadProceso = "media";
             break;
         case "terreno":
@@ -616,6 +578,53 @@ app.post('/api/evaluar-solicitud', async (req, res) => {
             ]
         );
 
+        // Actividad 4: Interoperabilidad REST/JSON con sistema externo independiente
+        let interoperabilidad = {
+            enviado: false,
+            sistemaOrigen: "Backend Huellitas de Amor",
+            sistemaDestino: INTEROP_ENDPOINT_URL
+        };
+
+        const payloadEnviado = {
+            sistemaOrigen: "Huellitas de Amor",
+            folioSolicitud: result.insertId,
+            mascota: nombreMascotaFinal,
+            solicitante: String(nombre).trim(),
+            telefono: String(telefono).trim(),
+            vivienda: String(vivienda).trim(),
+            prioridad: prioridadProceso,
+            evaluacion: recomendacionVivienda,
+            fechaEnvio: new Date().toISOString()
+        };
+
+        try {
+            const respuestaExt = await fetch(INTEROP_ENDPOINT_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payloadEnviado)
+            });
+
+            const datosRecibidos = await respuestaExt.json();
+
+            interoperabilidad = {
+                enviado: respuestaExt.ok,
+                codigoHttp: respuestaExt.status,
+                sistemaOrigen: "Backend Huellitas de Amor",
+                sistemaDestino: INTEROP_ENDPOINT_URL,
+                datosEnviados: payloadEnviado,
+                datosRecibidos
+            };
+        } catch (errorInterop) {
+            console.error("Error de interoperabilidad con servicio externo:", errorInterop);
+            interoperabilidad = {
+                enviado: false,
+                sistemaOrigen: "Backend Huellitas de Amor",
+                sistemaDestino: INTEROP_ENDPOINT_URL,
+                datosEnviados: payloadEnviado,
+                error: errorInterop.message
+            };
+        }
+
         return res.status(201).json({
             exito: true,
             mensaje: `¡Solicitud guardada con éxito para ${String(nombre).trim()}!`,
@@ -624,10 +633,11 @@ app.post('/api/evaluar-solicitud', async (req, res) => {
                 recomendacion: recomendacionVivienda,
                 prioridadTramite: prioridadProceso,
                 idSolicitud: result.insertId
-            }
+            },
+            interoperabilidad
         });
     } catch (error) {
-        console.error('Error al guardar solicitud:', error);
+        console.error('Error al guardar solicitud en MySQL:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al registrar la solicitud en la base de datos."

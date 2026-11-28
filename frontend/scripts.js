@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (typeof Vue === "undefined") return;
     const { createApp, ref, onMounted } = Vue;
-    const API_URL = "http://localhost:3000/api";
+    const API_URL = "https://huellitas-de-amor-3nze.onrender.com/api";
 
     const contieneCaracteresProhibidos = (texto) => {
         if (!texto) return false;
@@ -45,7 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         centroInfo.value = await response.json();
                     } catch (error) {
                         console.error("No se pudo conectar con el servidor backend:", error);
-                        centroInfo.value.estadoSistema = "Desconectado del servidor local";
+                        centroInfo.value.estadoSistema = "Desconectado del servidor";
                     }
                 };
 
