@@ -7,12 +7,10 @@
     <title>Huellitas de amor | Inicio y Acceso</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap">
-    <link rel="stylesheet" href="Inicio.css">
+    <link rel="stylesheet" href="adopcion.css">
     
-    <!-- Cargar Vue.js 3 y scripts con defer para asegurar que el DOM esté listo -->
     <script src="vue.global.js" defer></script>
     <script src="scripts.js" defer></script>
-
 </head>
 <body id="top">
 
@@ -42,23 +40,41 @@
     </div>
 </section>
 
-<!-- SECCIÓN CONECTADA AL SERVIDOR BACKEND (NODE.JS / EXPRESS) -->
+<!-- SECCIÓN CONECTADA AL SERVIDOR BACKEND -->
 <section id="app-auth">
-    <!-- Bloque informativo traído desde la API local en http://localhost:3000/api/centro-info -->
+    <!-- Banner de estado de sesión activa en la página principal -->
+    <div class="contenedor" style="margin-bottom: 1.2rem;" v-if="usuarioActual">
+        <div class="tarjeta-form" :style="{ borderLeft: usuarioActual.rol === 'centro' ? '5px solid #2e7d32' : '5px solid #ef6c00', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }">
+            <div>
+                <p style="margin: 0; font-size: 1rem;">
+                    <strong>{{ usuarioActual.rol === 'centro' ? '🏥 Sesión activa como Centro Veterinario:' : '🐾 Sesión activa como Usuario Adoptante:' }}</strong>
+                    {{ usuarioActual.nombre }} ({{ usuarioActual.correo }})
+                </p>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <a :href="usuarioActual.rol === 'centro' ? 'Centros.html' : 'Adoptantes.html'" class="boton">
+                    {{ usuarioActual.rol === 'centro' ? 'Ir a Panel de Centros' : 'Ir a Catálogo de Adopción' }}
+                </a>
+                <button type="button" class="boton secundario" @click="cerrarSesionUsuario">Cerrar sesión</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bloque informativo traído desde la API en Render -->
     <div class="contenedor" style="margin-bottom: 2rem;">
         <div class="tarjeta-form" v-if="centroInfo.nombreCentro">
             <h3>📍 Centro Destacado: {{ centroInfo.nombreCentro }}</h3>
             <p><strong>Ubicación:</strong> {{ centroInfo.ubicacion }}</p>
             <p><strong>Horario de atención:</strong> {{ centroInfo.horario }}</p>
             <p><strong>Mascotas en espera:</strong> {{ centroInfo.mascotasDisponibles }}</p>
-            <p><small>Servidor local: {{ centroInfo.estadoSistema }}</small></p>
+            <p><small>Estado del sistema: {{ centroInfo.estadoSistema }}</small></p>
         </div>
         <div class="tarjeta-form" v-else>
-            <p>Conectando con el servidor backend de Node.js...</p>
+            <p>Conectando con el servidor backend en Render...</p>
         </div>
     </div>
 
-    <!-- SECCIÓN DE ACCESO Y REGISTRO (Controlada por el mismo app de Vue.js) -->
+    <!-- SECCIÓN DE ACCESO Y REGISTRO -->
     <section id="acceso">
         <div class="contenedor">
             <h2>Ingresa o crea tu cuenta</h2>
@@ -75,7 +91,12 @@
                         <input type="password" id="login-pass" v-model="loginPass" required>
                     </div>
                     <div>
-                        <button type="submit" class="boton" :disabled="cargandoLogin">Entrar</button>
+                        <button type="submit" class="boton" :disabled="cargandoLogin">
+                            {{ cargandoLogin ? 'Validando...' : 'Entrar' }}
+                        </button>
+                    </div>
+                    <div v-if="alertaLogin.mensaje" :class="['alerta-dinamica', alertaLogin.tipo]" style="margin-top: 12px;">
+                        {{ alertaLogin.mensaje }}
                     </div>
                 </form>
 
@@ -83,7 +104,7 @@
                 <form class="tarjeta-form" @submit.prevent="procesarRegistro">
                     <h3>Crear cuenta</h3>
                     <div>
-                        <label for="reg-nombre">Nombre completo</label>
+                        <label for="reg-nombre">Nombre completo o del Centro</label>
                         <input type="text" id="reg-nombre" v-model="regNombre" required>
                     </div>
                     <div>
@@ -92,7 +113,7 @@
                     </div>
                     <div>
                         <label for="reg-pass">Contraseña</label>
-                        <input type="password" id="reg-pass" v-model="regPass" required>
+                        <input type="password" id="reg-pass" v-model="regPass" required minlength="8">
                     </div>
                     <div>
                         <label for="reg-rol">Tipo de cuenta</label>
@@ -103,6 +124,9 @@
                     </div>
                     <div>
                         <button type="submit" class="boton">Registrarse</button>
+                    </div>
+                    <div v-if="alertaReg.mensaje" :class="['alerta-dinamica', alertaReg.tipo]" style="margin-top: 12px;">
+                        {{ alertaReg.mensaje }}
                     </div>
                 </form>
             </div>

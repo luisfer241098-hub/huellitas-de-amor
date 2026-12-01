@@ -7,18 +7,106 @@ document.addEventListener("DOMContentLoaded", () => {
     const { createApp, ref, onMounted } = Vue;
     const API_URL = "https://huellitas-de-amor-3nze.onrender.com/api";
     const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
+    const STORAGE_SESION_KEY = "huellitas_usuario_activo";
+
+    // ==========================================
+    // GESTIÓN CENTRALIZADA DE SESIÓN Y BARRA VISUAL
+    // ==========================================
+    const obtenerUsuarioSesion = () => {
+        try {
+            const raw = sessionStorage.getItem(STORAGE_SESION_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.id && parsed.correo && parsed.rol) return parsed;
+            return null;
+        } catch (e) {
+            return null;
+        }
+    };
+
+    const guardarUsuarioSesion = (usuario) => {
+        if (!usuario) return;
+        sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify(usuario));
+        renderizarIndicadorSesionHeader();
+    };
+
+    const cerrarSesionUsuario = () => {
+        sessionStorage.removeItem(STORAGE_SESION_KEY);
+        window.location.href = "Paginaprincipal.html#acceso";
+    };
+
+    const renderizarIndicadorSesionHeader = () => {
+        const navUl = document.querySelector("header nav ul");
+        if (!navUl) return;
+
+        const previo = document.getElementById("badge-sesion-activa");
+        if (previo) previo.remove();
+
+        const usuario = obtenerUsuarioSesion();
+        const linkIngresar = navUl.querySelector('a[href$="#acceso"]');
+
+        if (!usuario) {
+            if (linkIngresar && linkIngresar.parentElement) {
+                linkIngresar.parentElement.style.display = "";
+            }
+            return;
+        }
+
+        if (linkIngresar && linkIngresar.parentElement) {
+            linkIngresar.parentElement.style.display = "none";
+        }
+
+        const esCentro = usuario.rol === "centro";
+        const icono = esCentro ? "🏥" : "🐾";
+        const rolTexto = esCentro ? "Centro veterinario" : "Adoptante";
+        const colorFondo = esCentro ? "#e8f5e9" : "#fff3e0";
+        const colorTexto = esCentro ? "#1b5e20" : "#e65100";
+        const colorBorde = esCentro ? "#a5d6a7" : "#ffcc80";
+
+        const liBadge = document.createElement("li");
+        liBadge.id = "badge-sesion-activa";
+        liBadge.style.display = "inline-flex";
+        liBadge.style.alignItems = "center";
+        liBadge.style.gap = "8px";
+
+        const spanPill = document.createElement("span");
+        spanPill.style.backgroundColor = colorFondo;
+        spanPill.style.color = colorTexto;
+        spanPill.style.border = `1px solid ${colorBorde}`;
+        spanPill.style.padding = "5px 12px";
+        spanPill.style.borderRadius = "999px";
+        spanPill.style.fontSize = "0.85rem";
+        spanPill.style.fontWeight = "800";
+        spanPill.style.display = "inline-flex";
+        spanPill.style.alignItems = "center";
+        spanPill.style.gap = "5px";
+        spanPill.textContent = `${icono} ${rolTexto}: ${usuario.nombre}`;
+
+        const btnSalir = document.createElement("button");
+        btnSalir.type = "button";
+        btnSalir.textContent = "Salir";
+        btnSalir.style.background = "transparent";
+        btnSalir.style.border = `1px solid ${colorBorde}`;
+        btnSalir.style.color = colorTexto;
+        btnSalir.style.borderRadius = "999px";
+        btnSalir.style.padding = "4px 10px";
+        btnSalir.style.fontSize = "0.8rem";
+        btnSalir.style.fontWeight = "700";
+        btnSalir.style.cursor = "pointer";
+        btnSalir.addEventListener("click", cerrarSesionUsuario);
+
+        liBadge.appendChild(spanPill);
+        liBadge.appendChild(btnSalir);
+        navUl.appendChild(liBadge);
+    };
+
+    renderizarIndicadorSesionHeader();
 
     const contieneCaracteresProhibidos = (texto) => {
         if (!texto) return false;
         return /[<>+="'();*/]/.test(String(texto));
     };
 
-    // Firmas hexadecimales (Magic Numbers) permitidas para imágenes:
-    // JPEG/JPG: FF D8 FF
-    // PNG:      89 50 4E 47 0D 0A 1A 0A
-    // GIF 87a:  47 49 46 38 37 61
-    // GIF 89a:  47 49 46 38 39 61
-    // WEBP:     52 49 46 46 ... 57 45 42 50
     const FIRMAS_IMAGEN_HEX = [
         "FFD8FF",
         "89504E470D0A1A0A",
@@ -41,6 +129,10 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
+    const bufferLengthValidoWebp = (hex) => {
+        return hex.length >= 24 && hex.startsWith("52494646") && hex.slice(16, 24) === "57454250";
+    };
+
     const tieneMagicNumberImagenValido = (base64Data) => {
         const hex = obtenerHexDesdeBase64(base64Data, 16);
         if (!hex) return false;
@@ -48,10 +140,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const coincideFirmaDirecta = FIRMAS_IMAGEN_HEX.some((firma) => hex.startsWith(firma));
         if (coincideFirmaDirecta) return true;
 
-        // Soporte adicional para WEBP (RIFF....WEBP)
-        if (hex.length >= 24 && hex.startsWith("52494646") && hex.slice(16, 24) === "57454250") {
-            return true;
-        }
+        if (bufferLengthValidoWebp(hex)) return true;
 
         return false;
     };
@@ -121,6 +210,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("app-catalogo")) {
         createApp({
             setup() {
+                const usuarioActual = ref(obtenerUsuarioSesion());
                 const todasLasMascotas = ref([]);
                 const mascotasFiltradas = ref([]);
 
@@ -136,8 +226,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 const alertaEdicion = ref({ mensaje: "", tipo: "" });
 
                 const solicitud = ref({
-                    nombre: "",
-                    correo: "",
+                    nombre: usuarioActual.value ? usuarioActual.value.nombre : "",
+                    correo: usuarioActual.value ? usuarioActual.value.correo : "",
                     telefono: "",
                     vivienda: "casa",
                     motivo: ""
@@ -158,6 +248,26 @@ document.addEventListener("DOMContentLoaded", () => {
                 const urlOpenStreetMapExterna = ref(
                     `https://www.openstreetmap.org/?mlat=${latInicial}&mlon=${lonInicial}#map=14/${latInicial}/${lonInicial}`
                 );
+
+                const enfocarUbicacionMascotaEnMapa = (mascota) => {
+                    if (!mascota) return;
+                    const lat = Number(mascota.latitud || latInicial);
+                    const lon = Number(mascota.longitud || lonInicial);
+                    const etiqueta = mascota.ubicacion || mascota.ciudad || "Ubicación registrada";
+
+                    consultaOsm.value = etiqueta;
+                    datosOsm.value = {
+                        displayName: etiqueta,
+                        lat: lat.toFixed(4),
+                        lon: lon.toFixed(4)
+                    };
+                    urlMapaOsmEmbed.value = construirEmbedOsm(lat, lon);
+                    urlOpenStreetMapExterna.value = `https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlon=${lon.toFixed(6)}#map=15/${lat.toFixed(6)}/${lon.toFixed(6)}`;
+                    estadoOsm.value = {
+                        mensaje: `📍 Mostrando ubicación de ${mascota.nombre} (${mascota.centro}) en OpenStreetMap.`,
+                        tipo: "exito"
+                    };
+                };
 
                 const buscarUbicacionOsm = async () => {
                     const texto = String(consultaOsm.value || "").trim();
@@ -254,6 +364,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 };
 
                 const prepararModificacion = (mascota) => {
+                    if (!usuarioActual.value || usuarioActual.value.rol !== "centro") {
+                        alertaCatalogo.value = {
+                            mensaje: "⛔ Solo un Centro Veterinario con sesión activa puede modificar fichas.",
+                            tipo: "error"
+                        };
+                        return;
+                    }
                     mascotaEditando.value = { ...mascota };
                     alertaEdicion.value = { mensaje: "", tipo: "" };
 
@@ -264,6 +381,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 };
 
                 const guardarModificacionMascota = async () => {
+                    if (!usuarioActual.value || usuarioActual.value.rol !== "centro") {
+                        alertaEdicion.value = { mensaje: "⛔ Sesión de centro no válida.", tipo: "error" };
+                        return;
+                    }
                     if (!mascotaEditando.value || !mascotaEditando.value.nombre.trim() || !mascotaEditando.value.edad) {
                         alertaEdicion.value = { mensaje: "Por favor, completa los campos obligatorios.", tipo: "error" };
                         return;
@@ -286,6 +407,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     const payload = {
                         ...mascotaEditando.value,
+                        centroUsuarioId: usuarioActual.value.id,
                         emoji: mascotaEditando.value.especie === "gato" ? "🐈" : "🐕",
                         imagenUrl: imgLimpia
                     };
@@ -311,7 +433,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         await obtenerDatosCentro();
 
                         alertaEdicion.value = {
-                            mensaje: resultado.mensaje || "¡Ficha modificada y guardada en MySQL!",
+                            mensaje: resultado.mensaje || "¡Ficha modificada y guardada en TiDB!",
                             tipo: "exito"
                         };
 
@@ -333,10 +455,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 const seleccionarMascota = (mascota) => {
                     mascotaSeleccionada.value = mascota;
-                    solicitud.value.motivo = `Hola, me interesa adoptar a ${mascota.nombre} (${mascota.especie}, ${mascota.edad}) del centro ${mascota.centro}.`;
+                    enfocarUbicacionMascotaEnMapa(mascota);
+
+                    if (!usuarioActual.value) {
+                        alertaSolicitud.value = {
+                            mensaje: "⚠️ Para generar la solicitud de adopción de " + mascota.nombre + ", primero debes iniciar sesión como Usuario Adoptante.",
+                            tipo: "error"
+                        };
+                    } else if (usuarioActual.value.rol !== "adoptante") {
+                        alertaSolicitud.value = {
+                            mensaje: "⚠️ Has ingresado como Centro Veterinario. Inicia sesión con una cuenta de Adoptante para enviar solicitudes.",
+                            tipo: "error"
+                        };
+                    } else {
+                        alertaSolicitud.value = { mensaje: "", tipo: "" };
+                        solicitud.value.nombre = usuarioActual.value.nombre;
+                        solicitud.value.correo = usuarioActual.value.correo;
+                        solicitud.value.motivo = `Hola, me interesa adoptar a ${mascota.nombre} (${mascota.especie}, ${mascota.edad}) del centro ${mascota.centro}.`;
+                    }
 
                     setTimeout(() => {
-                        const seccionFicha = document.getElementById("ficha") || document.getElementById("seccion-solicitud");
+                        const seccionFicha = document.getElementById("ficha");
                         if (seccionFicha) {
                             seccionFicha.scrollIntoView({ behavior: "smooth" });
                         }
@@ -354,7 +493,10 @@ document.addEventListener("DOMContentLoaded", () => {
                         if (filtroEspecie.value && m.especie.toLowerCase() !== filtroEspecie.value.toLowerCase()) return false;
                         if (filtroCiudad.value && filtroCiudad.value.trim() !== "") {
                             const termino = filtroCiudad.value.toLowerCase().trim();
-                            if (!(m.ciudad || "").toLowerCase().includes(termino) && !(m.centro || "").toLowerCase().includes(termino)) return false;
+                            const coincideCiudad = (m.ciudad || "").toLowerCase().includes(termino);
+                            const coincideUbicacion = (m.ubicacion || "").toLowerCase().includes(termino);
+                            const coincideCentro = (m.centro || "").toLowerCase().includes(termino);
+                            if (!coincideCiudad && !coincideUbicacion && !coincideCentro) return false;
                         }
                         if (filtroEdad.value && !String(m.edad).toLowerCase().includes(String(filtroEdad.value).toLowerCase())) return false;
                         if (filtroTamano.value && m.tamano.toLowerCase() !== filtroTamano.value.toLowerCase()) return false;
@@ -372,6 +514,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 };
 
                 const evaluarVivienda = () => {
+                    if (!usuarioActual.value || usuarioActual.value.rol !== "adoptante") return;
                     if (solicitud.value.vivienda === "casa") {
                         alertaSolicitud.value = { mensaje: "🏡 Escenario ideal: Una casa ofrece espacio óptimo para la mascota.", tipo: "exito" };
                     } else {
@@ -380,6 +523,23 @@ document.addEventListener("DOMContentLoaded", () => {
                 };
 
                 const procesarSolicitud = async () => {
+                    // Validación estricta: solo usuario adoptante autenticado puede enviar solicitud
+                    if (!usuarioActual.value) {
+                        alertaSolicitud.value = {
+                            mensaje: "🔒 Acción bloqueada: Debes iniciar sesión como Usuario Adoptante antes de enviar una solicitud de adopción.",
+                            tipo: "error"
+                        };
+                        return;
+                    }
+
+                    if (usuarioActual.value.rol !== "adoptante") {
+                        alertaSolicitud.value = {
+                            mensaje: "⚠️ Las cuentas de Centro Veterinario no pueden generar solicitudes de adopción. Inicia sesión como Adoptante.",
+                            tipo: "error"
+                        };
+                        return;
+                    }
+
                     if (!solicitud.value.nombre.trim() || !solicitud.value.correo.trim() || !solicitud.value.telefono.trim() || !solicitud.value.motivo.trim()) {
                         alertaSolicitud.value = { mensaje: "Por favor, completa todos los campos de la solicitud.", tipo: "error" };
                         return;
@@ -397,6 +557,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     const payload = {
                         ...solicitud.value,
+                        usuarioAdoptanteId: usuarioActual.value.id,
                         mascotaNombre: mascotaSeleccionada.value ? mascotaSeleccionada.value.nombre : "Sin especificar",
                         mascotaId: mascotaSeleccionada.value ? mascotaSeleccionada.value.id : null
                     };
@@ -420,7 +581,13 @@ document.addEventListener("DOMContentLoaded", () => {
                             tipo: "exito"
                         };
 
-                        solicitud.value = { nombre: "", correo: "", telefono: "", vivienda: "casa", motivo: "" };
+                        solicitud.value = {
+                            nombre: usuarioActual.value.nombre,
+                            correo: usuarioActual.value.correo,
+                            telefono: "",
+                            vivienda: "casa",
+                            motivo: ""
+                        };
                         mascotaSeleccionada.value = null;
                     } catch (error) {
                         console.error("Error al conectar con el servidor:", error);
@@ -437,6 +604,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
 
                 return {
+                    usuarioActual,
+                    cerrarSesionUsuario,
                     centroInfo,
                     mascotasFiltradas,
                     filtroEspecie,
@@ -477,6 +646,7 @@ document.addEventListener("DOMContentLoaded", () => {
         createApp({
             setup() {
                 const centroInfo = ref({});
+                const usuarioActual = ref(obtenerUsuarioSesion());
 
                 const loginCorreo = ref("");
                 const loginPass = ref("");
@@ -499,6 +669,14 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
                 };
 
+                const redirigirPorRol = (rol) => {
+                    if (rol === "centro") {
+                        window.location.href = "Centros.html";
+                    } else {
+                        window.location.href = "Adoptantes.html";
+                    }
+                };
+
                 const procesarLogin = async () => {
                     if (!loginCorreo.value || !loginPass.value) {
                         alertaLogin.value = { mensaje: "Por favor, completa todos los campos.", tipo: "error" };
@@ -510,6 +688,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
 
                     cargandoLogin.value = true;
+                    alertaLogin.value = { mensaje: "", tipo: "" };
+
                     try {
                         const response = await fetch(`${API_URL}/login`, {
                             method: "POST",
@@ -527,8 +707,13 @@ document.addEventListener("DOMContentLoaded", () => {
                             return;
                         }
 
+                        guardarUsuarioSesion(data.usuario);
+                        usuarioActual.value = data.usuario;
                         alertaLogin.value = { mensaje: data.mensaje, tipo: "exito" };
-                        setTimeout(() => { window.location.href = "Adoptantes.html"; }, 1200);
+
+                        setTimeout(() => {
+                            redirigirPorRol(data.usuario.rol);
+                        }, 1300);
                     } catch (error) {
                         console.error("Error al conectar con el servidor:", error);
                         alertaLogin.value = { mensaje: "⚠️ No se pudo conectar con el servidor backend.", tipo: "error" };
@@ -550,6 +735,8 @@ document.addEventListener("DOMContentLoaded", () => {
                         return;
                     }
 
+                    alertaReg.value = { mensaje: "", tipo: "" };
+
                     try {
                         const response = await fetch(`${API_URL}/registro`, {
                             method: "POST",
@@ -568,11 +755,17 @@ document.addEventListener("DOMContentLoaded", () => {
                             return;
                         }
 
+                        guardarUsuarioSesion(data.usuario);
+                        usuarioActual.value = data.usuario;
                         alertaReg.value = { mensaje: data.mensaje, tipo: "exito" };
+
                         regNombre.value = "";
                         regCorreo.value = "";
                         regPass.value = "";
-                        setTimeout(() => { window.location.href = "Adoptantes.html"; }, 1200);
+
+                        setTimeout(() => {
+                            redirigirPorRol(data.usuario.rol);
+                        }, 1300);
                     } catch (error) {
                         console.error("Error al conectar con el servidor:", error);
                         alertaReg.value = { mensaje: "⚠️ No se pudo guardar el usuario en el servidor backend.", tipo: "error" };
@@ -585,6 +778,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 return {
                     centroInfo,
+                    usuarioActual,
+                    cerrarSesionUsuario,
                     loginCorreo, loginPass, cargandoLogin, alertaLogin,
                     regNombre, regCorreo, regPass, regRol, alertaReg,
                     procesarLogin, procesarRegistro
@@ -599,6 +794,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("app-centro")) {
         createApp({
             setup() {
+                const usuarioActual = ref(obtenerUsuarioSesion());
                 const listaMascotas = ref([]);
                 const listaSolicitudes = ref([]);
                 const analisisServidor = ref(null);
@@ -612,8 +808,77 @@ document.addEventListener("DOMContentLoaded", () => {
                     tamano: "mediano",
                     estado: "disponible",
                     descripcion: "",
-                    imagenUrl: ""
+                    imagenUrl: "",
+                    ubicacion: "Tláhuac, Ciudad de México, México",
+                    latitud: 19.2869,
+                    longitud: -99.0136
                 });
+
+                // Estado OpenStreetMap para ubicación de la mascota al publicar
+                const consultaOsmCentro = ref("Tláhuac, Ciudad de México, México");
+                const cargandoOsmCentro = ref(false);
+                const estadoOsmCentro = ref({ mensaje: "", tipo: "" });
+                const urlMapaOsmCentroEmbed = ref(construirEmbedOsm(19.2869, -99.0136));
+
+                const buscarUbicacionOsmCentro = async () => {
+                    const texto = String(consultaOsmCentro.value || "").trim();
+                    if (!texto) {
+                        estadoOsmCentro.value = { mensaje: "⚠️ Escribe o selecciona la dirección o colonia del centro.", tipo: "error" };
+                        return;
+                    }
+                    if (contieneCaracteresProhibidos(texto)) {
+                        estadoOsmCentro.value = { mensaje: "⚠️ Búsqueda bloqueada: Se detectaron caracteres no permitidos.", tipo: "error" };
+                        return;
+                    }
+
+                    cargandoOsmCentro.value = true;
+                    estadoOsmCentro.value = { mensaje: "", tipo: "" };
+
+                    try {
+                        const params = new URLSearchParams({
+                            q: texto,
+                            format: "json",
+                            limit: "1",
+                            countrycodes: "mx"
+                        });
+                        const response = await fetch(`${NOMINATIM_URL}?${params.toString()}`, {
+                            headers: { "Accept": "application/json" }
+                        });
+                        if (!response.ok) throw new Error("Error al consultar Nominatim");
+
+                        const resultados = await response.json();
+                        if (!Array.isArray(resultados) || resultados.length === 0) {
+                            estadoOsmCentro.value = {
+                                mensaje: "⚠️ No se encontraron coordenadas en OpenStreetMap para esa dirección.",
+                                tipo: "error"
+                            };
+                            cargandoOsmCentro.value = false;
+                            return;
+                        }
+
+                        const lugar = resultados[0];
+                        const lat = Number(lugar.lat);
+                        const lon = Number(lugar.lon);
+
+                        nuevaMascota.value.ubicacion = lugar.display_name || texto;
+                        nuevaMascota.value.latitud = Number(lat.toFixed(6));
+                        nuevaMascota.value.longitud = Number(lon.toFixed(6));
+                        urlMapaOsmCentroEmbed.value = construirEmbedOsm(lat, lon);
+
+                        estadoOsmCentro.value = {
+                            mensaje: `✅ Ubicación generada en OpenStreetMap: ${nuevaMascota.value.ubicacion} (Lat: ${nuevaMascota.value.latitud}, Lon: ${nuevaMascota.value.longitud})`,
+                            tipo: "exito"
+                        };
+                    } catch (error) {
+                        console.error("Error al consultar OpenStreetMap:", error);
+                        estadoOsmCentro.value = {
+                            mensaje: "⚠️ No se pudo consultar OpenStreetMap en este momento.",
+                            tipo: "error"
+                        };
+                    } finally {
+                        cargandoOsmCentro.value = false;
+                    }
+                };
 
                 const alertaCentro = ref({ mensaje: "", tipo: "" });
                 const mascotaAEliminar = ref(null);
@@ -628,30 +893,42 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
                 };
 
+                // Carga ÚNICAMENTE las mascotas publicadas por el centro de la sesión activa
                 const obtenerMascotasServidor = async () => {
+                    if (!usuarioActual.value || usuarioActual.value.rol !== "centro") {
+                        listaMascotas.value = [];
+                        return;
+                    }
+
                     try {
-                        const response = await fetch(`${API_URL}/mascotas`);
+                        const response = await fetch(`${API_URL}/mascotas?centroUsuarioId=${encodeURIComponent(usuarioActual.value.id)}`);
                         const data = await response.json();
                         if (!response.ok || !data.exito) {
                             alertaCentro.value = {
-                                mensaje: data.mensaje || "⚠️ No se pudieron consultar las mascotas en el servidor.",
+                                mensaje: data.mensaje || "⚠️ No se pudieron consultar las mascotas de tu centro.",
                                 tipo: "error"
                             };
                             return;
                         }
                         listaMascotas.value = Array.isArray(data.datos) ? data.datos : [];
                     } catch (error) {
-                        console.error("Error al obtener mascotas desde el servidor:", error);
+                        console.error("Error al obtener mascotas del centro:", error);
                         alertaCentro.value = {
-                            mensaje: "⚠️ No se pudo conectar con el servidor backend para consultar mascotas.",
+                            mensaje: "⚠️ No se pudo conectar con el servidor backend para consultar tus mascotas.",
                             tipo: "error"
                         };
                     }
                 };
 
+                // Carga únicamente las solicitudes asociadas a las mascotas de este centro
                 const obtenerSolicitudes = async () => {
+                    if (!usuarioActual.value || usuarioActual.value.rol !== "centro") {
+                        listaSolicitudes.value = [];
+                        return;
+                    }
+
                     try {
-                        const response = await fetch(`${API_URL}/solicitudes`);
+                        const response = await fetch(`${API_URL}/solicitudes?centroUsuarioId=${encodeURIComponent(usuarioActual.value.id)}`);
                         if (!response.ok) throw new Error("Error al obtener solicitudes");
                         const data = await response.json();
                         listaSolicitudes.value = data.solicitudes || [];
@@ -714,6 +991,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 };
 
                 const publicarMascota = async () => {
+                    // Validación estricta: solo centros veterinarios pueden publicar
+                    if (!usuarioActual.value || usuarioActual.value.rol !== "centro") {
+                        alertaCentro.value = {
+                            mensaje: "⛔ Solo los Centros Veterinarios con sesión activa pueden publicar nuevas mascotas.",
+                            tipo: "error"
+                        };
+                        return;
+                    }
+
                     if (!nuevaMascota.value.nombre.trim() || !nuevaMascota.value.raza.trim() || !nuevaMascota.value.edad) {
                         alertaCentro.value = { mensaje: "Por favor, completa los campos obligatorios.", tipo: "error" };
                         return;
@@ -725,10 +1011,11 @@ document.addEventListener("DOMContentLoaded", () => {
                         contieneCaracteresProhibidos(nuevaMascota.value.nombre) ||
                         contieneCaracteresProhibidos(nuevaMascota.value.raza) ||
                         contieneCaracteresProhibidos(nuevaMascota.value.descripcion) ||
+                        contieneCaracteresProhibidos(nuevaMascota.value.ubicacion) ||
                         (imgLimpia && !esImagenSegura(imgLimpia))
                     ) {
                         alertaCentro.value = {
-                            mensaje: "⚠️ Publicación bloqueada: Los campos o la firma hexadecimal de la imagen no son válidos.",
+                            mensaje: "⚠️ Publicación bloqueada: Los campos, la ubicación o la firma hexadecimal de la imagen no son válidos.",
                             tipo: "error"
                         };
                         return;
@@ -736,6 +1023,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     const payload = {
                         ...nuevaMascota.value,
+                        centroUsuarioId: usuarioActual.value.id,
                         imagenUrl: imgLimpia
                     };
 
@@ -760,7 +1048,19 @@ document.addEventListener("DOMContentLoaded", () => {
                         await obtenerDatosCentro();
 
                         alertaCentro.value = { mensaje: resultadoServidor.mensaje, tipo: "exito" };
-                        nuevaMascota.value = { nombre: "", especie: "perro", raza: "", edad: "0 - 3 meses", tamano: "mediano", estado: "disponible", descripcion: "", imagenUrl: "" };
+                        nuevaMascota.value = {
+                            nombre: "",
+                            especie: "perro",
+                            raza: "",
+                            edad: "0 - 3 meses",
+                            tamano: "mediano",
+                            estado: "disponible",
+                            descripcion: "",
+                            imagenUrl: "",
+                            ubicacion: nuevaMascota.value.ubicacion,
+                            latitud: nuevaMascota.value.latitud,
+                            longitud: nuevaMascota.value.longitud
+                        };
 
                         const inputArchivo = document.getElementById("centro-archivo");
                         if (inputArchivo) inputArchivo.value = "";
@@ -779,11 +1079,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 };
 
                 const ejecutarEliminacion = async () => {
-                    if (!mascotaAEliminar.value) return;
+                    if (!mascotaAEliminar.value || !usuarioActual.value || usuarioActual.value.rol !== "centro") return;
                     const idEliminar = mascotaAEliminar.value.id;
 
                     try {
-                        const response = await fetch(`${API_URL}/mascotas/${idEliminar}`, {
+                        const response = await fetch(`${API_URL}/mascotas/${idEliminar}?centroUsuarioId=${encodeURIComponent(usuarioActual.value.id)}`, {
                             method: "DELETE"
                         });
                         const resultado = await response.json();
@@ -818,11 +1118,18 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
 
                 return {
+                    usuarioActual,
+                    cerrarSesionUsuario,
                     centroInfo,
                     listaMascotas,
                     listaSolicitudes,
                     analisisServidor,
                     nuevaMascota,
+                    consultaOsmCentro,
+                    cargandoOsmCentro,
+                    estadoOsmCentro,
+                    urlMapaOsmCentroEmbed,
+                    buscarUbicacionOsmCentro,
                     alertaCentro,
                     mascotaAEliminar,
                     obtenerSolicitudes,

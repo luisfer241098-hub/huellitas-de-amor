@@ -25,12 +25,6 @@ const contieneCaracteresProhibidos = (texto) => {
     return /[<>+="'();*/]/.test(String(texto));
 };
 
-// Firmas hexadecimales (Magic Numbers) permitidas para imágenes:
-// JPEG/JPG: FF D8 FF
-// PNG:      89 50 4E 47 0D 0A 1A 0A
-// GIF 87a:  47 49 46 38 37 61
-// GIF 89a:  47 49 46 38 39 61
-// WEBP:     52 49 46 46 ... 57 45 42 50
 const FIRMAS_IMAGEN_HEX = [
     "FFD8FF",
     "89504E470D0A1A0A",
@@ -49,7 +43,6 @@ const tieneMagicNumberImagenValido = (base64Data) => {
         const coincideFirmaDirecta = FIRMAS_IMAGEN_HEX.some((firma) => hex.startsWith(firma));
         if (coincideFirmaDirecta) return true;
 
-        // Soporte adicional para WEBP (RIFF....WEBP)
         if (buffer.length >= 12 && hex.startsWith("52494646") && hex.slice(16, 24) === "57454250") {
             return true;
         }
@@ -86,6 +79,8 @@ const hashearPassword = (password) => {
 
 const formatearMascota = (row) => ({
     id: row.id_mascota,
+    centroUsuarioId: row.id_centro_usuario || null,
+    centro: row.nombre_centro || "Centro Patitas de Tláhuac",
     nombre: row.nombre,
     especie: row.especie,
     raza: row.raza,
@@ -94,14 +89,17 @@ const formatearMascota = (row) => ({
     estado: row.estado,
     descripcion: row.descripcion || "Mascota registrada en el centro.",
     imagenUrl: esImagenSegura(row.imagen_url) ? row.imagen_url : "",
-    ciudad: "Tláhuac",
-    centro: "Centro Patitas de Tláhuac",
+    ciudad: row.ubicacion || "Tláhuac, CDMX",
+    ubicacion: row.ubicacion || "Tláhuac, Ciudad de México, México",
+    latitud: row.latitud !== null && row.latitud !== undefined ? Number(row.latitud) : 19.2869,
+    longitud: row.longitud !== null && row.longitud !== undefined ? Number(row.longitud) : -99.0136,
     emoji: row.especie === "gato" ? "🐈" : "🐕"
 });
 
 const formatearSolicitud = (row) => ({
     id: row.id_solicitud,
     mascotaId: row.id_mascota,
+    usuarioAdoptanteId: row.id_usuario_adoptante || null,
     mascotaNombre: row.mascota_nombre,
     nombre: row.nombre_solicitante,
     correo: row.correo,
@@ -116,8 +114,22 @@ const formatearSolicitud = (row) => ({
         : new Date().toLocaleString("es-MX")
 });
 
+// Helper para verificar en TiDB que el usuario existe y tiene el rol esperado
+const validarUsuarioEnBD = async (usuarioId, rolRequerido = null) => {
+    const idValido = parsearIdValido(usuarioId);
+    if (!idValido) return null;
+
+    const [rows] = await db.query(
+        'SELECT id_usuario, nombre, correo, rol FROM usuarios WHERE id_usuario = ?',
+        [idValido]
+    );
+    if (rows.length === 0) return null;
+    if (rolRequerido && rows[0].rol !== rolRequerido) return null;
+    return rows[0];
+};
+
 // ==========================================
-// USUARIOS: REGISTRO Y LOGIN EN MYSQL
+// USUARIOS: REGISTRO Y LOGIN EN TiDB / MySQL
 // ==========================================
 app.post('/api/registro', async (req, res) => {
     const { nombre, correo, password, rol } = req.body;
@@ -145,6 +157,7 @@ app.post('/api/registro', async (req, res) => {
 
     const correoLimpio = String(correo).trim().toLowerCase();
     const rolValido = rol === "centro" ? "centro" : "adoptante";
+    const etiquetaRol = rolValido === "centro" ? "Centro veterinario" : "Adoptante";
 
     try {
         const [existentes] = await db.query(
@@ -167,7 +180,7 @@ app.post('/api/registro', async (req, res) => {
 
         return res.status(201).json({
             exito: true,
-            mensaje: `¡Cuenta creada y guardada en MySQL para ${String(nombre).trim()}!`,
+            mensaje: `✅ ¡Registro exitoso! Ingresaste como ${etiquetaRol}: ${String(nombre).trim()}.`,
             usuario: {
                 id: result.insertId,
                 nombre: String(nombre).trim(),
@@ -176,7 +189,7 @@ app.post('/api/registro', async (req, res) => {
             }
         });
     } catch (error) {
-        console.error('Error al registrar usuario en MySQL:', error);
+        console.error('Error al registrar usuario en TiDB:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al guardar el usuario en la base de datos."
@@ -217,13 +230,21 @@ app.post('/api/login', async (req, res) => {
             });
         }
 
+        const usuario = rows[0];
+        const etiquetaRol = usuario.rol === "centro" ? "Centro veterinario" : "Adoptante";
+
         return res.status(200).json({
             exito: true,
-            mensaje: `¡Bienvenido de nuevo, ${rows[0].nombre}!`,
-            usuario: rows[0]
+            mensaje: `✅ Inicio de sesión exitoso como ${etiquetaRol}: ${usuario.nombre}`,
+            usuario: {
+                id: usuario.id_usuario,
+                nombre: usuario.nombre,
+                correo: usuario.correo,
+                rol: usuario.rol
+            }
         });
     } catch (error) {
-        console.error('Error al iniciar sesión en MySQL:', error);
+        console.error('Error al iniciar sesión en TiDB:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al validar credenciales en la base de datos."
@@ -246,7 +267,7 @@ app.get('/api/centro-info', async (req, res) => {
             nombre_centro: "Centro Patitas de Tláhuac",
             ubicacion: "Alcaldía Tláhuac, CDMX",
             horario: "Lunes a Sábado de 10:00 AM a 5:00 PM",
-            estado_sistema: "Operativo y conectado a MySQL"
+            estado_sistema: "Operativo y conectado a TiDB"
         };
 
         return res.status(200).json({
@@ -257,7 +278,7 @@ app.get('/api/centro-info', async (req, res) => {
             estadoSistema: centroBase.estado_sistema
         });
     } catch (error) {
-        console.error('Error al consultar información del centro en MySQL:', error);
+        console.error('Error al consultar información del centro:', error);
         return res.status(500).json({
             error: "Error interno al consultar la información del centro en la base de datos."
         });
@@ -265,11 +286,22 @@ app.get('/api/centro-info', async (req, res) => {
 });
 
 // ==========================================
-// MASCOTAS: CRUD EN MYSQL
+// MASCOTAS: CRUD EN TiDB / MySQL (CON FILTRO DE SESIÓN DE CENTRO Y UBICACIÓN OSM)
 // ==========================================
 app.get('/api/mascotas', async (req, res) => {
+    const centroUsuarioId = parsearIdValido(req.query.centroUsuarioId);
+
     try {
-        const [rows] = await db.query('SELECT * FROM mascotas ORDER BY id_mascota DESC');
+        let rows;
+        if (centroUsuarioId) {
+            [rows] = await db.query(
+                'SELECT * FROM mascotas WHERE id_centro_usuario = ? ORDER BY id_mascota DESC',
+                [centroUsuarioId]
+            );
+        } else {
+            [rows] = await db.query('SELECT * FROM mascotas ORDER BY id_mascota DESC');
+        }
+
         const datos = rows.map(formatearMascota);
 
         return res.status(200).json({
@@ -278,7 +310,7 @@ app.get('/api/mascotas', async (req, res) => {
             datos
         });
     } catch (error) {
-        console.error('Error al obtener mascotas desde MySQL:', error);
+        console.error('Error al obtener mascotas:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al consultar las mascotas en la base de datos."
@@ -321,7 +353,29 @@ app.get('/api/mascotas/:id', async (req, res) => {
 });
 
 app.post('/api/mascotas', async (req, res) => {
-    const { nombre, especie, raza, edad, tamano, estado, descripcion, imagenUrl } = req.body;
+    const {
+        centroUsuarioId,
+        nombre,
+        especie,
+        raza,
+        edad,
+        tamano,
+        estado,
+        descripcion,
+        imagenUrl,
+        ubicacion,
+        latitud,
+        longitud
+    } = req.body;
+
+    // 1. Validar que quien publica sea un Centro Veterinario autenticado
+    const centroAutorizado = await validarUsuarioEnBD(centroUsuarioId, 'centro');
+    if (!centroAutorizado) {
+        return res.status(403).json({
+            exito: false,
+            mensaje: "⛔ Acceso denegado: Debes iniciar sesión como Centro Veterinario para publicar mascotas."
+        });
+    }
 
     if (!nombre || !raza || !edad || !especie) {
         return res.status(400).json({
@@ -331,11 +385,13 @@ app.post('/api/mascotas', async (req, res) => {
     }
 
     const imgLimpia = imagenUrl ? String(imagenUrl).trim() : "";
+    const ubicacionLimpia = ubicacion ? String(ubicacion).trim() : "Tláhuac, Ciudad de México, México";
 
     if (
         contieneCaracteresProhibidos(nombre) ||
         contieneCaracteresProhibidos(raza) ||
         contieneCaracteresProhibidos(descripcion) ||
+        contieneCaracteresProhibidos(ubicacionLimpia) ||
         (imgLimpia && !esImagenSegura(imgLimpia))
     ) {
         return res.status(400).json({
@@ -344,11 +400,18 @@ app.post('/api/mascotas', async (req, res) => {
         });
     }
 
+    const latValida = Number.isFinite(Number(latitud)) ? Number(latitud) : 19.2869;
+    const lonValida = Number.isFinite(Number(longitud)) ? Number(longitud) : -99.0136;
+
     try {
         const [result] = await db.query(
-            `INSERT INTO mascotas (nombre, especie, raza, edad, tamano, estado, descripcion, imagen_url)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO mascotas (
+                id_centro_usuario, nombre_centro, nombre, especie, raza, edad,
+                tamano, estado, descripcion, imagen_url, ubicacion, latitud, longitud
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
+                centroAutorizado.id_usuario,
+                centroAutorizado.nombre,
                 String(nombre).trim(),
                 String(especie).toLowerCase().trim(),
                 String(raza).trim(),
@@ -356,7 +419,10 @@ app.post('/api/mascotas', async (req, res) => {
                 tamano || "mediano",
                 estado || "disponible",
                 descripcion ? String(descripcion).trim() : "Sin descripción.",
-                imgLimpia
+                imgLimpia,
+                ubicacionLimpia,
+                latValida,
+                lonValida
             ]
         );
 
@@ -365,11 +431,11 @@ app.post('/api/mascotas', async (req, res) => {
 
         return res.status(201).json({
             exito: true,
-            mensaje: `¡Mascota "${objetoCreado.nombre}" registrada con éxito en MySQL!`,
+            mensaje: `✅ ¡Mascota "${objetoCreado.nombre}" publicada por ${centroAutorizado.nombre} con ubicación en OpenStreetMap!`,
             objetoCreado
         });
     } catch (error) {
-        console.error('Error al insertar mascota en MySQL:', error);
+        console.error('Error al insertar mascota:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al guardar la mascota en la base de datos."
@@ -386,7 +452,16 @@ app.put('/api/mascotas/:id', async (req, res) => {
         });
     }
 
-    const { nombre, especie, raza, edad, tamano, estado, descripcion, imagenUrl } = req.body;
+    const { centroUsuarioId, nombre, especie, raza, edad, tamano, estado, descripcion, imagenUrl } = req.body;
+
+    const centroAutorizado = await validarUsuarioEnBD(centroUsuarioId, 'centro');
+    if (!centroAutorizado) {
+        return res.status(403).json({
+            exito: false,
+            mensaje: "⛔ Acceso denegado: Solo un Centro Veterinario autenticado puede modificar fichas."
+        });
+    }
+
     const imgLimpia = imagenUrl !== undefined && imagenUrl !== null ? String(imagenUrl).trim() : undefined;
 
     if (
@@ -411,6 +486,13 @@ app.put('/api/mascotas/:id', async (req, res) => {
         }
 
         const actual = rows[0];
+        if (actual.id_centro_usuario && actual.id_centro_usuario !== centroAutorizado.id_usuario) {
+            return res.status(403).json({
+                exito: false,
+                mensaje: "⛔ No puedes modificar mascotas publicadas por otro centro veterinario."
+            });
+        }
+
         const nuevaEspecie = especie !== undefined ? String(especie).toLowerCase().trim() : actual.especie;
 
         await db.query(
@@ -435,11 +517,11 @@ app.put('/api/mascotas/:id', async (req, res) => {
 
         return res.status(200).json({
             exito: true,
-            mensaje: "Registro modificado correctamente en MySQL.",
+            mensaje: "Registro modificado correctamente en la base de datos.",
             objetoActualizado
         });
     } catch (error) {
-        console.error('Error al actualizar mascota en MySQL:', error);
+        console.error('Error al actualizar mascota:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error interno al actualizar el registro en la base de datos."
@@ -449,10 +531,20 @@ app.put('/api/mascotas/:id', async (req, res) => {
 
 app.delete('/api/mascotas/:id', async (req, res) => {
     const id = parsearIdValido(req.params.id);
+    const centroUsuarioId = parsearIdValido(req.query.centroUsuarioId || req.body?.centroUsuarioId);
+
     if (!id) {
         return res.status(400).json({
             exito: false,
             mensaje: "Error de servidor: El identificador del registro no es válido."
+        });
+    }
+
+    const centroAutorizado = await validarUsuarioEnBD(centroUsuarioId, 'centro');
+    if (!centroAutorizado) {
+        return res.status(403).json({
+            exito: false,
+            mensaje: "⛔ Acceso denegado: Solo un Centro Veterinario autenticado puede eliminar mascotas."
         });
     }
 
@@ -465,16 +557,23 @@ app.delete('/api/mascotas/:id', async (req, res) => {
             });
         }
 
+        if (rows[0].id_centro_usuario && rows[0].id_centro_usuario !== centroAutorizado.id_usuario) {
+            return res.status(403).json({
+                exito: false,
+                mensaje: "⛔ Solo puedes eliminar mascotas publicadas desde tu propia sesión de centro."
+            });
+        }
+
         const eliminada = formatearMascota(rows[0]);
         await db.query('DELETE FROM mascotas WHERE id_mascota = ?', [id]);
 
         return res.status(200).json({
             exito: true,
-            mensaje: `Mascota "${eliminada.nombre}" eliminada correctamente de MySQL.`,
+            mensaje: `Mascota "${eliminada.nombre}" eliminada correctamente.`,
             objetoEliminado: eliminada
         });
     } catch (error) {
-        console.error('Error al eliminar mascota en MySQL:', error);
+        console.error('Error al eliminar mascota:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al eliminar el registro de la base de datos."
@@ -483,7 +582,7 @@ app.delete('/api/mascotas/:id', async (req, res) => {
 });
 
 // ==========================================
-// ANÁLISIS ESTADÍSTICO DESDE MYSQL
+// ANÁLISIS ESTADÍSTICO
 // ==========================================
 app.get('/api/mascotas-estadisticas/analisis', async (req, res) => {
     try {
@@ -513,7 +612,7 @@ app.get('/api/mascotas-estadisticas/analisis', async (req, res) => {
             }
         });
     } catch (error) {
-        console.error('Error al generar estadísticas desde MySQL:', error);
+        console.error('Error al generar estadísticas:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error al generar estadísticas desde la base de datos."
@@ -522,11 +621,26 @@ app.get('/api/mascotas-estadisticas/analisis', async (req, res) => {
 });
 
 // ==========================================
-// SOLICITUDES DE ADOPCIÓN EN MYSQL + INTEROPERABILIDAD (ACTIVIDAD 4)
+// SOLICITUDES DE ADOPCIÓN + INTEROPERABILIDAD
 // ==========================================
 app.get('/api/solicitudes', async (req, res) => {
+    const centroUsuarioId = parsearIdValido(req.query.centroUsuarioId);
+
     try {
-        const [rows] = await db.query('SELECT * FROM solicitudes_adopcion ORDER BY id_solicitud DESC');
+        let rows;
+        if (centroUsuarioId) {
+            [rows] = await db.query(
+                `SELECT s.*
+                 FROM solicitudes_adopcion s
+                 INNER JOIN mascotas m ON s.id_mascota = m.id_mascota
+                 WHERE m.id_centro_usuario = ?
+                 ORDER BY s.id_solicitud DESC`,
+                [centroUsuarioId]
+            );
+        } else {
+            [rows] = await db.query('SELECT * FROM solicitudes_adopcion ORDER BY id_solicitud DESC');
+        }
+
         const solicitudes = rows.map(formatearSolicitud);
 
         return res.status(200).json({
@@ -535,7 +649,7 @@ app.get('/api/solicitudes', async (req, res) => {
             solicitudes
         });
     } catch (error) {
-        console.error('Error al consultar solicitudes en MySQL:', error);
+        console.error('Error al consultar solicitudes:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al consultar las solicitudes de adopción."
@@ -544,7 +658,25 @@ app.get('/api/solicitudes', async (req, res) => {
 });
 
 app.post('/api/evaluar-solicitud', async (req, res) => {
-    const { nombre, correo, telefono, vivienda, motivo, mascotaNombre, mascotaId } = req.body;
+    const {
+        usuarioAdoptanteId,
+        nombre,
+        correo,
+        telefono,
+        vivienda,
+        motivo,
+        mascotaNombre,
+        mascotaId
+    } = req.body;
+
+    // 1. Verificar sesión activa de usuario adoptante antes de permitir solicitud
+    const usuarioValido = await validarUsuarioEnBD(usuarioAdoptanteId, 'adoptante');
+    if (!usuarioValido) {
+        return res.status(401).json({
+            exito: false,
+            mensaje: "🔒 Debes iniciar sesión como Usuario Adoptante para generar una solicitud de adopción."
+        });
+    }
 
     if (!nombre || !correo || !telefono || !vivienda || !motivo) {
         return res.status(400).json({
@@ -607,11 +739,12 @@ app.post('/api/evaluar-solicitud', async (req, res) => {
 
         const [result] = await db.query(
             `INSERT INTO solicitudes_adopcion (
-                id_mascota, mascota_nombre, nombre_solicitante, correo, telefono,
+                id_mascota, id_usuario_adoptante, mascota_nombre, nombre_solicitante, correo, telefono,
                 vivienda, motivo, recomendacion, prioridad, estatus
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 mascotaIdFinal,
+                usuarioValido.id_usuario,
                 nombreMascotaFinal,
                 String(nombre).trim(),
                 String(correo).trim(),
@@ -682,7 +815,7 @@ app.post('/api/evaluar-solicitud', async (req, res) => {
             interoperabilidad
         });
     } catch (error) {
-        console.error('Error al guardar solicitud en MySQL:', error);
+        console.error('Error al guardar solicitud en TiDB:', error);
         return res.status(500).json({
             exito: false,
             mensaje: "Error en el servidor al registrar la solicitud en la base de datos."

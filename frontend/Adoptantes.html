@@ -9,7 +9,6 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap">
     <link rel="stylesheet" href="Adopcion.css">
 
-    <!-- Cargar Vue.js 3 desde archivo local con defer -->
     <script src="vue.global.js" defer></script>
     <script src="scripts.js" defer></script>
 </head>
@@ -35,9 +34,25 @@
 <!-- CONTENEDOR PRINCIPAL CONTROLADO POR VUE.JS (#app-catalogo) -->
 <div id="app-catalogo">
 
-    <!-- SECCIÓN DE INFORMACIÓN DEL SERVIDOR BACKEND -->
+    <!-- SECCIÓN DE INFORMACIÓN DEL SERVIDOR BACKEND Y SESIÓN ACTIVA -->
     <section style="background-color: var(--suave); padding: 15px 0; border-bottom: 1px solid var(--borde);">
-        <div class="contenedor">
+        <div class="contenedor" style="display: flex; flex-direction: column; gap: 10px;">
+            <div v-if="usuarioActual" :style="{ background: usuarioActual.rol === 'centro' ? '#e8f5e9' : '#fff3e0', border: usuarioActual.rol === 'centro' ? '1px solid #a5d6a7' : '1px solid #ffcc80', padding: '10px 18px', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }">
+                <span :style="{ color: usuarioActual.rol === 'centro' ? '#1b5e20' : '#e65100', fontWeight: '800', fontSize: '0.95rem' }">
+                    {{ usuarioActual.rol === 'centro' ? '🏥 Sesión activa (Centro Veterinario):' : '🐾 Sesión activa (Usuario Adoptante):' }} {{ usuarioActual.nombre }}
+                </span>
+                <button type="button" class="boton secundario" @click="cerrarSesionUsuario" style="padding: 4px 12px; font-size: 0.85rem;">
+                    Cerrar sesión
+                </button>
+            </div>
+
+            <div v-else style="background: #fff3cd; border: 1px solid #ffeeba; padding: 10px 18px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <span style="color: #856404; font-weight: 700; font-size: 0.92rem;">
+                    ℹ️ Estás navegando como invitado. Para generar una solicitud de adopción debes iniciar sesión como Adoptante.
+                </span>
+                <a href="Paginaprincipal.html#acceso" class="boton" style="padding: 4px 12px; font-size: 0.85rem;">Iniciar sesión</a>
+            </div>
+
             <div style="background: white; padding: 12px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
                 <p style="margin: 0; font-size: 0.95rem; color: var(--primario-oscuro);" v-if="centroInfo.nombreCentro">
                     🌐 <strong>Sede de Enlace:</strong> {{ centroInfo.nombreCentro }} — <em>{{ centroInfo.estadoSistema }}</em> (Horario: {{ centroInfo.horario }})
@@ -68,7 +83,7 @@
                         </select>
                     </div>
                     <div>
-                        <label for="ciudad">Ciudad o centro</label>
+                        <label for="ciudad">Ciudad, ubicación o centro</label>
                         <input type="text" id="ciudad" v-model="filtroCiudad" placeholder="Ej. Tláhuac">
                     </div>
                     <div>
@@ -95,7 +110,6 @@
                     <button type="submit" class="boton">Buscar</button>
                     <button type="reset" class="boton secundario">Limpiar filtros</button>
                 </div>
-                <!-- Alerta dinámica -->
                 <div v-if="alertaCatalogo.mensaje" :class="['alerta-dinamica', alertaCatalogo.tipo]">
                     {{ alertaCatalogo.mensaje }}
                 </div>
@@ -104,17 +118,21 @@
             <!-- Listado dinámico de mascotas con botones de acción -->
             <ul class="catalogo" style="margin-top: 32px;">
                 <li class="animal" v-for="m in mascotasFiltradas" :key="m.id">
-                    <div class="foto" aria-hidden="true">{{ m.emoji }}</div>
+                    <div class="foto" aria-hidden="true" style="overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                        <img v-if="m.imagenUrl" :src="m.imagenUrl" alt="Foto mascota" style="width: 100%; height: 100%; object-fit: cover;" @error="m.imagenUrl = ''">
+                        <span v-else>{{ m.emoji }}</span>
+                    </div>
                     <div class="datos">
                         <h3>{{ m.nombre }}</h3>
                         <span :class="['estado', m.estado]">{{ capitalizar(m.estado) }}</span>
                         <p>{{ capitalizar(m.especie) }} · {{ m.edad }} · {{ capitalizar(m.tamano) }}</p>
-                        <p>{{ m.centro }} ({{ m.ciudad }})</p>
+                        <p><strong>Centro:</strong> {{ m.centro }}</p>
+                        <p style="font-size: 0.85rem; color: var(--gris);">📍 {{ m.ubicacion || m.ciudad }}</p>
 
                         <!-- Botones de acción en cada tarjeta -->
                         <div style="display: flex; flex-direction: column; gap: 6px; margin-top: auto;">
                             <button type="button" class="boton" @click="seleccionarMascota(m)">Ver más / Adoptar</button>
-                            <button type="button" class="boton secundario" @click="prepararModificacion(m)">Modificar ficha</button>
+                            <button v-if="usuarioActual && usuarioActual.rol === 'centro' && (!m.centroUsuarioId || m.centroUsuarioId === usuarioActual.id)" type="button" class="boton secundario" @click="prepararModificacion(m)">Modificar ficha</button>
                         </div>
                     </div>
                 </li>
@@ -125,7 +143,7 @@
         </div>
     </section>
 
-    <!-- SECCIÓN DE MODIFICACIÓN DE FICHA -->
+    <!-- SECCIÓN DE MODIFICACIÓN DE FICHA (SOLO CENTRO PROPIETARIO) -->
     <section id="seccion-modificar" v-if="mascotaEditando" style="background-color: var(--suave);">
         <div class="contenedor">
             <h2>Modificar Ficha de Mascota</h2>
@@ -193,7 +211,8 @@
                         <h3>Adoptando a {{ mascotaSeleccionada.nombre }}</h3>
                         <span :class="['estado', mascotaSeleccionada.estado]">{{ capitalizar(mascotaSeleccionada.estado) }}</span>
                         <p><strong>Especie:</strong> {{ capitalizar(mascotaSeleccionada.especie) }} · <strong>Edad:</strong> {{ mascotaSeleccionada.edad }}</p>
-                        <p><strong>Ubicación:</strong> {{ mascotaSeleccionada.centro }} ({{ mascotaSeleccionada.ciudad }})</p>
+                        <p><strong>Centro:</strong> {{ mascotaSeleccionada.centro }}</p>
+                        <p><strong>Ubicación (OSM):</strong> {{ mascotaSeleccionada.ubicacion || mascotaSeleccionada.ciudad }}</p>
                         <p style="margin-top: 8px; color: var(--primario-oscuro);"><em>"{{ mascotaSeleccionada.descripcion }}"</em></p>
                     </div>
                 </div>
@@ -204,46 +223,59 @@
                     <div>
                         <h3>Proceso Responsable</h3>
                         <span class="estado disponible">Requisitos</span>
-                        <p>Selecciona una mascota del catálogo superior haciendo clic en "Ver más / Adoptar" para iniciar su proceso personalizado.</p>
+                        <p>Inicia sesión como Usuario Adoptante y selecciona una mascota del catálogo superior haciendo clic en "Ver más / Adoptar" para iniciar su proceso.</p>
                     </div>
                 </div>
 
                 <!-- Formulario de Solicitud -->
                 <form class="tarjeta-form" @submit.prevent="procesarSolicitud">
                     <h3>Formulario de Adopción</h3>
+
+                    <!-- Advertencia explícita si no inició sesión como adoptante -->
+                    <div v-if="!usuarioActual" style="background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; padding: 12px; border-radius: 8px; margin-bottom: 12px; font-size: 0.92rem;">
+                        🔒 <strong>Inicio de sesión requerido:</strong> Debes iniciar sesión como <strong>Usuario Adoptante</strong> para enviar una solicitud.
+                        <div style="margin-top: 8px;">
+                            <a href="Paginaprincipal.html#acceso" class="boton" style="padding: 6px 12px; font-size: 0.85rem;">Ir a Iniciar Sesión</a>
+                        </div>
+                    </div>
+
+                    <div v-else-if="usuarioActual.rol !== 'adoptante'" style="background: #fff3cd; border: 1px solid #ffeeba; color: #856404; padding: 12px; border-radius: 8px; margin-bottom: 12px; font-size: 0.92rem;">
+                        ⚠️ Ingresaste como <strong>Centro Veterinario</strong>. Solo los usuarios con cuenta de <strong>Adoptante</strong> pueden enviar solicitudes.
+                    </div>
+
                     <div>
                         <label for="sol-nombre">Nombre completo</label>
-                        <input type="text" id="sol-nombre" v-model="solicitud.nombre" required placeholder="Tu nombre">
+                        <input type="text" id="sol-nombre" v-model="solicitud.nombre" required placeholder="Tu nombre" :disabled="!usuarioActual || usuarioActual.rol !== 'adoptante'">
                     </div>
                     <div>
                         <label for="sol-correo">Correo electrónico</label>
-                        <input type="email" id="sol-correo" v-model="solicitud.correo" required placeholder="correo@ejemplo.com">
+                        <input type="email" id="sol-correo" v-model="solicitud.correo" required placeholder="correo@ejemplo.com" :disabled="!usuarioActual || usuarioActual.rol !== 'adoptante'">
                     </div>
                     <div>
                         <label for="sol-telefono">Teléfono de contacto</label>
-                        <input type="tel" id="sol-telefono" v-model="solicitud.telefono" required placeholder="10 dígitos">
+                        <input type="tel" id="sol-telefono" v-model="solicitud.telefono" required placeholder="10 dígitos" :disabled="!usuarioActual || usuarioActual.rol !== 'adoptante'">
                     </div>
                     <div>
                         <label for="sol-vivienda">Tipo de vivienda</label>
-                        <select id="sol-vivienda" v-model="solicitud.vivienda" @change="evaluarVivienda">
+                        <select id="sol-vivienda" v-model="solicitud.vivienda" @change="evaluarVivienda" :disabled="!usuarioActual || usuarioActual.rol !== 'adoptante'">
                             <option value="casa">Casa</option>
                             <option value="departamento">Departamento</option>
                         </select>
                     </div>
                     <div>
                         <label for="sol-motivo">¿Por qué deseas adoptar?</label>
-                        <textarea id="sol-motivo" v-model="solicitud.motivo" required placeholder="Cuéntanos tus razones y el espacio que le ofrecerás"></textarea>
+                        <textarea id="sol-motivo" v-model="solicitud.motivo" required placeholder="Cuéntanos tus razones y el espacio que le ofrecerás" :disabled="!usuarioActual || usuarioActual.rol !== 'adoptante'"></textarea>
                     </div>
                     <div>
                         <button type="submit" class="boton">Enviar solicitud</button>
                     </div>
-                    <div v-if="alertaSolicitud.mensaje" :class="['alerta-dinamica', alertaSolicitud.tipo]">
+                    <div v-if="alertaSolicitud.mensaje" :class="['alerta-dinamica', alertaSolicitud.tipo]" style="margin-top: 10px;">
                         {{ alertaSolicitud.mensaje }}
                     </div>
                 </form>
             </div>
 
-            <!-- UBICACIÓN DE CENTROS CON OPENSTREETMAP (ACTIVIDAD 3) -->
+            <!-- UBICACIÓN DE CENTROS CON OPENSTREETMAP -->
             <div class="tarjeta-form" style="margin-top: 28px;">
                 <h3>🗺️ Ubicación de Centros de Adopción (OpenStreetMap)</h3>
                 <p style="margin-bottom: 12px;">

@@ -1,8 +1,6 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
-
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Panel de control para centros de adopción en la plataforma Huellitas de amor.">
@@ -11,15 +9,12 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap">
     <link rel="stylesheet" href="Panel centros.css">
     
-    <!-- EVITAR PARPADEO AL CARGAR PLANTILLAS VUE -->
     <style>
         [v-cloak] { display: none !important; }
     </style>
 
-    <!-- Cargar Vue.js 3 desde archivo local con defer -->
     <script src="vue.global.js" defer></script>
     <script src="scripts.js" defer></script>
-
 </head>
 <body id="top">
 
@@ -42,28 +37,51 @@
 
 <div id="app-centro" v-cloak>
 
-    <!-- SECCIÓN DE INFORMACIÓN INSTITUCIONAL DEL SERVIDOR BACKEND -->
+    <!-- SECCIÓN DE INFORMACIÓN INSTITUCIONAL Y SESIÓN DEL CENTRO -->
     <section style="background-color: var(--suave); padding: 20px 0; border-bottom: 1px solid var(--borde);">
-        <div class="contenedor">
+        <div class="contenedor" style="display: flex; flex-direction: column; gap: 12px;">
+            <div v-if="usuarioActual && usuarioActual.rol === 'centro'" style="background: #e8f5e9; border: 1px solid #a5d6a7; padding: 12px 20px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <span style="color: #1b5e20; font-weight: 800; font-size: 0.95rem;">
+                    🏥 Sesión activa como Centro Veterinario: {{ usuarioActual.nombre }} ({{ usuarioActual.correo }})
+                </span>
+                <button type="button" class="boton secundario" @click="cerrarSesionUsuario" style="padding: 5px 12px; font-size: 0.85rem;">
+                    Cerrar sesión
+                </button>
+            </div>
+
+            <div v-else-if="usuarioActual && usuarioActual.rol !== 'centro'" style="background: #fff3cd; border: 1px solid #ffeeba; padding: 12px 20px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <span style="color: #856404; font-weight: 700; font-size: 0.95rem;">
+                    ⚠️ Has iniciado sesión como Adoptante ({{ usuarioActual.nombre }}). Solo los Centros Veterinarios pueden publicar y ver su inventario.
+                </span>
+                <a href="Paginaprincipal.html#acceso" class="boton secundario" style="padding: 5px 12px; font-size: 0.85rem;">Cambiar cuenta</a>
+            </div>
+
+            <div v-else style="background: #f8d7da; border: 1px solid #f5c6cb; padding: 12px 20px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <span style="color: #721c24; font-weight: 700; font-size: 0.95rem;">
+                    🔒 No hay sesión activa de Centro Veterinario. Inicia sesión para publicar mascotas y consultar tus registros.
+                </span>
+                <a href="Paginaprincipal.html#acceso" class="boton" style="padding: 5px 12px; font-size: 0.85rem;">Iniciar sesión</a>
+            </div>
+
             <div style="background: white; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
                 <h4 style="margin: 0 0 5px 0; color: var(--primario-oscuro);">🌐 Estado de Conexión con el Backend</h4>
                 <p style="margin: 0; font-size: 0.95rem;" v-if="centroInfo.nombreCentro">
                     Conectado a: <strong>{{ centroInfo.nombreCentro }}</strong> (Ubicación: {{ centroInfo.ubicacion }}) · <em>{{ centroInfo.estadoSistema }}</em>
                 </p>
                 <p style="margin: 0; font-size: 0.95rem; color: #666;" v-else>
-                    Sincronizando datos con el servidor Node.js en <code>http://localhost:3000</code>...
+                    Sincronizando datos con el servidor en Render...
                 </p>
             </div>
         </div>
     </section>
 
-    <!-- SECCIÓN: LISTADO DE SOLICITUDES DE ADOPCIÓN RECIBIDAS (DESDE BACKEND) -->
+    <!-- LISTADO DE SOLICITUDES DE ADOPCIÓN RECIBIDAS PARA ESTE CENTRO -->
     <section style="padding: 40px 0; background-color: #fff;">
         <div class="contenedor">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
                 <div>
-                    <h2>📋 Solicitudes de Adopción Recibidas</h2>
-                    <p style="margin: 0; color: var(--gris);">Monitoreo en tiempo real de las solicitudes procesadas por el servidor.</p>
+                    <h2>📋 Solicitudes de Adopción Recibidas (Tu Centro)</h2>
+                    <p style="margin: 0; color: var(--gris);">Solicitudes recibidas para las mascotas publicadas desde tu sesión.</p>
                 </div>
                 <button type="button" class="boton secundario" @click="obtenerSolicitudes" style="padding: 8px 16px; font-size: 0.9rem;">
                     🔄 Actualizar Solicitudes
@@ -71,8 +89,12 @@
             </div>
 
             <div style="background: var(--suave); padding: 20px; border-radius: 12px; border: 1px solid var(--borde);">
-                <div v-if="listaSolicitudes.length === 0" style="text-align: center; padding: 30px; color: var(--gris);">
-                    No hay solicitudes de adopción registradas en el servidor por el momento.
+                <div v-if="!usuarioActual || usuarioActual.rol !== 'centro'" style="text-align: center; padding: 30px; color: var(--gris);">
+                    Inicia sesión como Centro Veterinario para visualizar las solicitudes de tus mascotas.
+                </div>
+
+                <div v-else-if="listaSolicitudes.length === 0" style="text-align: center; padding: 30px; color: var(--gris);">
+                    No hay solicitudes de adopción registradas para tus mascotas por el momento.
                 </div>
 
                 <div v-else style="overflow-x: auto;">
@@ -120,21 +142,21 @@
         </div>
     </section>
 
-    <!-- SECCIÓN DE PUBLICACIÓN DE MASCOTAS -->
+    <!-- SECCIÓN DE PUBLICACIÓN DE MASCOTAS (EXCLUSIVA PARA CENTROS VETERINARIOS) -->
     <section id="publicar" style="background-color: var(--suave);">
         <div class="contenedor">
             <h2>Panel de Centros: Publicar Nueva Mascota</h2>
-            <p>Registra un nuevo animal cargando una imagen desde tu explorador (convertida de forma segura a texto plano).</p>
+            <p>Exclusivo para Centros Veterinarios con sesión activa. Genera la ubicación mediante OpenStreetMap para guardarla en la ficha.</p>
 
-            <form class="tarjeta-form" @submit.prevent="publicarMascota" style="max-width: 700px; margin: 20px auto 0 auto;">
+            <form class="tarjeta-form" @submit.prevent="publicarMascota" style="max-width: 750px; margin: 20px auto 0 auto;">
                 <div class="fila">
                     <div>
                         <label for="centro-nombre">Nombre de la mascota</label>
-                        <input type="text" id="centro-nombre" v-model="nuevaMascota.nombre" required placeholder="Ej. Max">
+                        <input type="text" id="centro-nombre" v-model="nuevaMascota.nombre" required placeholder="Ej. Max" :disabled="!usuarioActual || usuarioActual.rol !== 'centro'">
                     </div>
                     <div>
                         <label for="centro-especie">Especie</label>
-                        <select id="centro-especie" v-model="nuevaMascota.especie">
+                        <select id="centro-especie" v-model="nuevaMascota.especie" :disabled="!usuarioActual || usuarioActual.rol !== 'centro'">
                             <option value="perro">Perro</option>
                             <option value="gato">Gato</option>
                             <option value="otro">Otro</option>
@@ -145,11 +167,11 @@
                 <div class="fila">
                     <div>
                         <label for="centro-raza">Raza</label>
-                        <input type="text" id="centro-raza" v-model="nuevaMascota.raza" required placeholder="Ej. Mestizo">
+                        <input type="text" id="centro-raza" v-model="nuevaMascota.raza" required placeholder="Ej. Mestizo" :disabled="!usuarioActual || usuarioActual.rol !== 'centro'">
                     </div>
                     <div>
                         <label for="centro-edad">Edad</label>
-                        <select id="centro-edad" v-model="nuevaMascota.edad" required>
+                        <select id="centro-edad" v-model="nuevaMascota.edad" required :disabled="!usuarioActual || usuarioActual.rol !== 'centro'">
                             <option value="" disabled>Selecciona la edad</option>
                             <option value="0 - 3 meses">0 - 3 meses</option>
                             <option value="4 - 7 meses">4 - 7 meses</option>
@@ -164,7 +186,7 @@
                 <div class="fila">
                     <div>
                         <label for="centro-tamano">Tamaño</label>
-                        <select id="centro-tamano" v-model="nuevaMascota.tamano">
+                        <select id="centro-tamano" v-model="nuevaMascota.tamano" :disabled="!usuarioActual || usuarioActual.rol !== 'centro'">
                             <option value="chico">Chico</option>
                             <option value="mediano">Mediano</option>
                             <option value="grande">Grande</option>
@@ -172,17 +194,63 @@
                     </div>
                     <div>
                         <label for="centro-archivo">Fotografía de la mascota (Archivo local)</label>
-                        <input type="file" id="centro-archivo" accept="image/*" @change="procesarArchivoImagen" style="padding: 10px; background: white; border-radius: 8px; border: 1px solid var(--borde);">
+                        <input type="file" id="centro-archivo" accept="image/*" @change="procesarArchivoImagen" :disabled="!usuarioActual || usuarioActual.rol !== 'centro'" style="padding: 10px; background: white; border-radius: 8px; border: 1px solid var(--borde);">
+                    </div>
+                </div>
+
+                <!-- BLOQUE OPENSTREETMAP PARA GENERAR UBICACIÓN DE LA MASCOTA -->
+                <div style="background: #f8fafc; border: 1px solid var(--borde); border-radius: 10px; padding: 14px; margin: 12px 0;">
+                    <label for="osm-centro-busqueda" style="font-weight: 800; color: var(--primario-oscuro);">
+                        🗺️ Ubicación de la Mascota / Centro Veterinario (OpenStreetMap)
+                    </label>
+                    <div class="fila" style="align-items: end; margin-top: 8px;">
+                        <div>
+                            <input
+                                type="text"
+                                id="osm-centro-busqueda"
+                                v-model="consultaOsmCentro"
+                                placeholder="Ej. Tláhuac, Ciudad de México, México"
+                                :disabled="!usuarioActual || usuarioActual.rol !== 'centro'">
+                        </div>
+                        <div>
+                            <button
+                                type="button"
+                                class="boton secundario"
+                                @click="buscarUbicacionOsmCentro"
+                                :disabled="cargandoOsmCentro || !usuarioActual || usuarioActual.rol !== 'centro'">
+                                {{ cargandoOsmCentro ? 'Buscando en OSM...' : 'Generar ubicación OpenStreetMap' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="estadoOsmCentro.mensaje" :class="['alerta-dinamica', estadoOsmCentro.tipo]" style="margin-top: 8px;">
+                        {{ estadoOsmCentro.mensaje }}
+                    </div>
+
+                    <p style="margin: 8px 0; font-size: 0.88rem; color: var(--gris);">
+                        <strong>Ubicación guardada en ficha:</strong> {{ nuevaMascota.ubicacion }}
+                        (Lat: {{ nuevaMascota.latitud }}, Lon: {{ nuevaMascota.longitud }})
+                    </p>
+
+                    <div style="width: 100%; height: 220px; border-radius: 8px; overflow: hidden; border: 1px solid var(--borde);">
+                        <iframe
+                            :src="urlMapaOsmCentroEmbed"
+                            width="100%"
+                            height="100%"
+                            style="border: 0;"
+                            loading="lazy"
+                            title="Vista previa de ubicación en OpenStreetMap">
+                        </iframe>
                     </div>
                 </div>
 
                 <div>
                     <label for="centro-desc">Descripción y personalidad</label>
-                    <textarea id="centro-desc" v-model="nuevaMascota.descripcion" required placeholder="Escribe características..."></textarea>
+                    <textarea id="centro-desc" v-model="nuevaMascota.descripcion" required placeholder="Escribe características..." :disabled="!usuarioActual || usuarioActual.rol !== 'centro'"></textarea>
                 </div>
 
                 <div>
-                    <button type="submit" class="boton">Publicar Mascota</button>
+                    <button type="submit" class="boton" :disabled="!usuarioActual || usuarioActual.rol !== 'centro'">Publicar Mascota</button>
                 </div>
 
                 <div v-if="alertaCentro.mensaje" :class="['alerta-dinamica', alertaCentro.tipo]" style="margin-top: 15px;">
@@ -192,25 +260,35 @@
         </div>
     </section>
 
-    <!-- SECCIÓN DE GESTIÓN -->
+    <!-- SECCIÓN DE GESTIÓN: SOLO MASCOTAS DE LA SESIÓN DEL CENTRO -->
     <section id="gestion">
         <div class="contenedor">
-            <h2>Mascotas Registradas por el Centro</h2>
-            <p>Visualiza y administra los registros actuales.</p>
+            <h2>Mascotas Registradas por tu Centro</h2>
+            <p v-if="usuarioActual && usuarioActual.rol === 'centro'">
+                Mostrando únicamente las mascotas publicadas desde la sesión de <strong>{{ usuarioActual.nombre }}</strong>.
+            </p>
+            <p v-else>
+                Inicia sesión como Centro Veterinario para visualizar y administrar tus mascotas publicadas.
+            </p>
 
-            <ul class="catalogo" style="list-style: none; padding: 0; margin-top: 25px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px;">
-                <li class="animal" v-for="m in listaMascotas" :key="m.id" style="background: white; border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
-                    <div class="foto" aria-hidden="true" style="width: 100%; height: 180px; overflow: hidden; display: flex; align-items: center; justify-content: center; background-color: var(--suave); font-size: 3.5rem; flex-shrink: 0;">
-                        <img v-if="m.imagenUrl" :src="m.imagenUrl" :alt="'Foto de ' + m.nombre" style="width: 100%; height: 100%; object-fit: cover; display: block;" @error="m.imagenUrl = ''">
-                        <span v-else style="line-height: 1;">{{ m.emoji }}</span>
+            <div v-if="usuarioActual && usuarioActual.rol === 'centro' && listaMascotas.length === 0" style="background: var(--suave); padding: 24px; border-radius: 10px; text-align: center; margin-top: 20px; color: var(--gris);">
+                Aún no has publicado mascotas desde esta sesión de centro veterinario.
+            </div>
+
+            <ul class="catalogo" style="margin-top: 25px;" v-if="usuarioActual && usuarioActual.rol === 'centro' && listaMascotas.length > 0">
+                <li class="animal" v-for="m in listaMascotas" :key="m.id">
+                    <div class="foto" aria-hidden="true" style="overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                        <img v-if="m.imagenUrl" :src="m.imagenUrl" alt="Foto mascota" style="width: 100%; height: 100%; object-fit: cover;" @error="m.imagenUrl = ''">
+                        <span v-else>{{ m.emoji }}</span>
                     </div>
-                    <div class="datos" style="padding: 16px; display: flex; flex-direction: column; flex: 1;">
-                        <h3 style="margin: 0 0 8px 0;">{{ m.nombre }}</h3>
-                        <span :class="['estado', m.estado]" style="align-self: flex-start;">{{ capitalizar(m.estado) }}</span>
-                        <p style="margin: 10px 0 4px 0;">{{ capitalizar(m.especie) }} · {{ m.edad }} · {{ capitalizar(m.tamano) }}</p>
-                        <p style="margin: 0 0 12px 0;"><strong>Raza:</strong> {{ m.raza }}</p>
+                    <div class="datos">
+                        <h3>{{ m.nombre }}</h3>
+                        <span :class="['estado', m.estado]">{{ capitalizar(m.estado) }}</span>
+                        <p>{{ capitalizar(m.especie) }} · {{ m.edad }} · {{ capitalizar(m.tamano) }}</p>
+                        <p><strong>Raza:</strong> {{ m.raza }}</p>
+                        <p style="font-size: 0.85rem; color: var(--gris);">📍 {{ m.ubicacion }}</p>
                         
-                        <div style="margin-top: auto;">
+                        <div style="margin-top: 15px;">
                             <button type="button" class="boton secundario" @click.stop.prevent="pedirConfirmacionEliminar(m)" style="background-color: #ff8fb1; border-color: #ff8fb1; color: #1c2240; width: 100%;">
                                 Eliminar Registro
                             </button>
@@ -225,7 +303,7 @@
     <div v-if="mascotaAEliminar !== null" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; z-index: 999999;">
         <div style="background: white; padding: 30px; border-radius: 12px; max-width: 420px; width: 90%; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3);" @click.stop>
             <h3 style="color: var(--primario-oscuro); margin-bottom: 10px; font-size: 1.4rem;">¿Estás seguro de eliminar?</h3>
-            <p style="margin-bottom: 20px; color: var(--gris); font-size: 1rem;">Vas a eliminar a <strong>{{ mascotaAEliminar.nombre }}</strong> permanentemente del catálogo.</p>
+            <p style="margin-bottom: 20px; color: var(--gris); font-size: 1rem;">Vas a eliminar a <strong>{{ mascotaAEliminar.nombre }}</strong> permanentemente de tu catálogo.</p>
             <div style="display: flex; gap: 12px; justify-content: center;">
                 <button type="button" class="boton" @click.stop.prevent="ejecutarEliminacion" style="background-color: #ff4d4d; border-color: #ff4d4d; color: white;">Sí, eliminar</button>
                 <button type="button" class="boton secundario" @click.stop.prevent="cancelarEliminacion">Cancelar</button>
