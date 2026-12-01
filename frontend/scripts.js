@@ -13,12 +13,58 @@ document.addEventListener("DOMContentLoaded", () => {
         return /[<>+="'();*/]/.test(String(texto));
     };
 
+    // Firmas hexadecimales (Magic Numbers) permitidas para imágenes:
+    // JPEG/JPG: FF D8 FF
+    // PNG:      89 50 4E 47 0D 0A 1A 0A
+    // GIF 87a:  47 49 46 38 37 61
+    // GIF 89a:  47 49 46 38 39 61
+    // WEBP:     52 49 46 46 ... 57 45 42 50
+    const FIRMAS_IMAGEN_HEX = [
+        "FFD8FF",
+        "89504E470D0A1A0A",
+        "474946383761",
+        "474946383961"
+    ];
+
+    const obtenerHexDesdeBase64 = (base64Data, maxBytes = 16) => {
+        try {
+            const limpio = String(base64Data || "").replace(/\s+/g, "");
+            const binario = atob(limpio);
+            const limite = Math.min(binario.length, maxBytes);
+            let hex = "";
+            for (let i = 0; i < limite; i++) {
+                hex += binario.charCodeAt(i).toString(16).toUpperCase().padStart(2, "0");
+            }
+            return hex;
+        } catch (e) {
+            return "";
+        }
+    };
+
+    const tieneMagicNumberImagenValido = (base64Data) => {
+        const hex = obtenerHexDesdeBase64(base64Data, 16);
+        if (!hex) return false;
+
+        const coincideFirmaDirecta = FIRMAS_IMAGEN_HEX.some((firma) => hex.startsWith(firma));
+        if (coincideFirmaDirecta) return true;
+
+        // Soporte adicional para WEBP (RIFF....WEBP)
+        if (hex.length >= 24 && hex.startsWith("52494646") && hex.slice(16, 24) === "57454250") {
+            return true;
+        }
+
+        return false;
+    };
+
     const esImagenSegura = (url) => {
         if (!url || typeof url !== "string") return false;
         const limpia = url.trim();
-        if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(limpia)) {
-            return true;
+
+        const matchDataUrl = limpia.match(/^data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=]+)$/i);
+        if (matchDataUrl) {
+            return tieneMagicNumberImagenValido(matchDataUrl[2]);
         }
+
         if (/^(https?:\/\/|\/|\.\/|\.\.\/)?[a-zA-Z0-9_\-./%?=&]+$/.test(limpia) && !/[<>'"]/.test(limpia)) {
             return true;
         }
@@ -98,7 +144,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
                 const alertaSolicitud = ref({ mensaje: "", tipo: "" });
 
-                // Estado y consumo de OpenStreetMap / Nominatim (Actividad 3)
                 const latInicial = 19.2869;
                 const lonInicial = -99.0136;
                 const consultaOsm = ref("Tláhuac, Ciudad de México, México");
@@ -233,7 +278,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         (imgLimpia && !esImagenSegura(imgLimpia))
                     ) {
                         alertaEdicion.value = {
-                            mensaje: "⚠️ Modificación bloqueada: Se detectaron caracteres o URL de imagen no permitidos.",
+                            mensaje: "⚠️ Modificación bloqueada: Se detectaron caracteres o firma de imagen no válida.",
                             tipo: "error"
                         };
                         return;
@@ -649,17 +694,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     const lector = new FileReader();
                     lector.onload = (e) => {
-                        const textoPlanoBase64 = e.target.result;
+                        const dataUrl = String(e.target.result || "");
+                        const partes = dataUrl.split(",");
 
-                        if (!esImagenSegura(textoPlanoBase64)) {
-                            alertaCentro.value = { mensaje: "⚠️ Archivo rechazado: Formato de imagen no válido.", tipo: "error" };
+                        if (partes.length !== 2 || !tieneMagicNumberImagenValido(partes[1]) || !esImagenSegura(dataUrl)) {
+                            alertaCentro.value = {
+                                mensaje: "⚠️ Archivo rechazado: La firma hexadecimal (Magic Number) no corresponde a una imagen real (JPEG, PNG o GIF).",
+                                tipo: "error"
+                            };
                             nuevaMascota.value.imagenUrl = "";
                             event.target.value = "";
                             return;
                         }
 
-                        nuevaMascota.value.imagenUrl = textoPlanoBase64;
-                        alertaCentro.value = { mensaje: "Imagen cargada de forma segura.", tipo: "exito" };
+                        nuevaMascota.value.imagenUrl = dataUrl;
+                        alertaCentro.value = { mensaje: "Imagen validada mediante firma hexadecimal (Magic Number).", tipo: "exito" };
                     };
                     lector.readAsDataURL(archivo);
                 };
@@ -679,7 +728,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         (imgLimpia && !esImagenSegura(imgLimpia))
                     ) {
                         alertaCentro.value = {
-                            mensaje: "⚠️ Publicación bloqueada: Los campos o la imagen contienen caracteres no permitidos.",
+                            mensaje: "⚠️ Publicación bloqueada: Los campos o la firma hexadecimal de la imagen no son válidos.",
                             tipo: "error"
                         };
                         return;

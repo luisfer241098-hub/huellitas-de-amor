@@ -25,12 +25,50 @@ const contieneCaracteresProhibidos = (texto) => {
     return /[<>+="'();*/]/.test(String(texto));
 };
 
+// Firmas hexadecimales (Magic Numbers) permitidas para imágenes:
+// JPEG/JPG: FF D8 FF
+// PNG:      89 50 4E 47 0D 0A 1A 0A
+// GIF 87a:  47 49 46 38 37 61
+// GIF 89a:  47 49 46 38 39 61
+// WEBP:     52 49 46 46 ... 57 45 42 50
+const FIRMAS_IMAGEN_HEX = [
+    "FFD8FF",
+    "89504E470D0A1A0A",
+    "474946383761",
+    "474946383961"
+];
+
+const tieneMagicNumberImagenValido = (base64Data) => {
+    try {
+        const limpio = String(base64Data || "").replace(/\s+/g, "");
+        if (!limpio) return false;
+        const buffer = Buffer.from(limpio, "base64");
+        if (!buffer || buffer.length < 3) return false;
+
+        const hex = buffer.subarray(0, 16).toString("hex").toUpperCase();
+        const coincideFirmaDirecta = FIRMAS_IMAGEN_HEX.some((firma) => hex.startsWith(firma));
+        if (coincideFirmaDirecta) return true;
+
+        // Soporte adicional para WEBP (RIFF....WEBP)
+        if (buffer.length >= 12 && hex.startsWith("52494646") && hex.slice(16, 24) === "57454250") {
+            return true;
+        }
+
+        return false;
+    } catch (error) {
+        return false;
+    }
+};
+
 const esImagenSegura = (url) => {
     if (!url || typeof url !== "string") return false;
     const limpia = url.trim();
-    if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(limpia)) {
-        return true;
+
+    const matchDataUrl = limpia.match(/^data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=]+)$/i);
+    if (matchDataUrl) {
+        return tieneMagicNumberImagenValido(matchDataUrl[2]);
     }
+
     if (/^(https?:\/\/|\/|\.\/|\.\.\/)?[a-zA-Z0-9_\-./%?=&]+$/.test(limpia) && !/[<>'"]/.test(limpia)) {
         return true;
     }
@@ -302,7 +340,7 @@ app.post('/api/mascotas', async (req, res) => {
     ) {
         return res.status(400).json({
             exito: false,
-            mensaje: "⚠️ Publicación rechazada por el servidor: Se detectaron caracteres o imagen no permitidos."
+            mensaje: "⚠️ Publicación rechazada por el servidor: Se detectaron caracteres o firma de imagen no válida."
         });
     }
 
@@ -359,7 +397,7 @@ app.put('/api/mascotas/:id', async (req, res) => {
     ) {
         return res.status(400).json({
             exito: false,
-            mensaje: "⚠️ Modificación bloqueada por el servidor: Se detectaron datos o imagen no permitidos."
+            mensaje: "⚠️ Modificación bloqueada por el servidor: Se detectaron datos o firma de imagen no válida."
         });
     }
 
