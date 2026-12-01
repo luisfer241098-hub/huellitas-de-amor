@@ -22,7 +22,7 @@ app.get('/', (req, res) => {
 
 const contieneCaracteresProhibidos = (texto) => {
     if (!texto) return false;
-    return /[<>+="'();*/]/.test(String(texto));
+    return /[<>+="';*/]/.test(String(texto));
 };
 
 const FIRMAS_IMAGEN_HEX = [
