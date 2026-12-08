@@ -7,6 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const { createApp, ref, onMounted } = Vue;
     const API_URL = "https://huellitas-de-amor-3nze.onrender.com/api";
     const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
+    const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
     const STORAGE_SESION_KEY = "huellitas_usuario_activo";
 
     // ==========================================
@@ -146,8 +147,9 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     const esImagenSegura = (url) => {
-        if (!url || typeof url !== "string") return false;
+        if (!url || typeof url !== "string") return true;
         const limpia = url.trim();
+        if (limpia === "") return true;
 
         const matchDataUrl = limpia.match(/^data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=]+)$/i);
         if (matchDataUrl) {
@@ -168,6 +170,19 @@ document.addEventListener("DOMContentLoaded", () => {
         const maxLon = (numLon + delta).toFixed(6);
         const maxLat = (numLat + delta).toFixed(6);
         return `https://www.openstreetmap.org/export/embed.html?bbox=${minLon}%2C${minLat}%2C${maxLon}%2C${maxLat}&layer=mapnik&marker=${numLat.toFixed(6)}%2C${numLon.toFixed(6)}`;
+    };
+
+    const interpretarCodigoClima = (codigo) => {
+        const num = Number(codigo);
+        if (num === 0) return "☀️ Despejado";
+        if ([1, 2].includes(num)) return "⛅ Parcialmente nublado";
+        if (num === 3) return "☁️ Nublado";
+        if ([45, 48].includes(num)) return "🌫️ Neblina";
+        if ([51, 53, 55, 56, 57].includes(num)) return "🌦️ Llovizna";
+        if ([61, 63, 65, 66, 67, 80, 81, 82].includes(num)) return "🌧️ Lluvia";
+        if ([71, 73, 75, 77, 85, 86].includes(num)) return "❄️ Nieve / aguanieve";
+        if ([95, 96, 99].includes(num)) return "⛈️ Tormenta eléctrica";
+        return "🌤️ Condición variable";
     };
 
     // ==========================================
@@ -205,7 +220,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ==========================================
-    // 2. VUE APP: CATÁLOGO, SOLICITUDES Y OPENSTREETMAP (Adoptantes.html)
+    // 2. VUE APP: CATÁLOGO, SOLICITUDES, OPENSTREETMAP Y OPEN-METEO (Adoptantes.html)
     // ==========================================
     if (document.getElementById("app-catalogo")) {
         createApp({
@@ -249,6 +264,55 @@ document.addEventListener("DOMContentLoaded", () => {
                     `https://www.openstreetmap.org/?mlat=${latInicial}&mlon=${lonInicial}#map=14/${latInicial}/${lonInicial}`
                 );
 
+                // Estado del microservicio Open-Meteo
+                const climaOsm = ref({
+                    cargando: false,
+                    error: "",
+                    temperatura: null,
+                    viento: null,
+                    descripcion: "Sin consultar"
+                });
+
+                const obtenerClimaOsm = async (lat, lon) => {
+                    const numLat = Number(lat);
+                    const numLon = Number(lon);
+                    if (!Number.isFinite(numLat) || !Number.isFinite(numLon)) return;
+
+                    climaOsm.value.cargando = true;
+                    climaOsm.value.error = "";
+
+                    try {
+                        const params = new URLSearchParams({
+                            latitude: numLat.toFixed(6),
+                            longitude: numLon.toFixed(6),
+                            current: "temperature_2m,weather_code,wind_speed_10m",
+                            timezone: "auto"
+                        });
+                        const response = await fetch(`${OPEN_METEO_URL}?${params.toString()}`);
+                        if (!response.ok) throw new Error("Error al consultar Open-Meteo");
+
+                        const data = await response.json();
+                        const actual = data.current || {};
+
+                        climaOsm.value = {
+                            cargando: false,
+                            error: "",
+                            temperatura: actual.temperature_2m ?? null,
+                            viento: actual.wind_speed_10m ?? null,
+                            descripcion: interpretarCodigoClima(actual.weather_code)
+                        };
+                    } catch (error) {
+                        console.error("Error al consultar Open-Meteo:", error);
+                        climaOsm.value = {
+                            cargando: false,
+                            error: "⚠️ No se pudo obtener el clima actual desde Open-Meteo.",
+                            temperatura: null,
+                            viento: null,
+                            descripcion: "No disponible"
+                        };
+                    }
+                };
+
                 const enfocarUbicacionMascotaEnMapa = (mascota) => {
                     if (!mascota) return;
                     const lat = Number(mascota.latitud || latInicial);
@@ -267,6 +331,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         mensaje: `📍 Mostrando ubicación de ${mascota.nombre} (${mascota.centro}) en OpenStreetMap.`,
                         tipo: "exito"
                     };
+                    obtenerClimaOsm(lat, lon);
                 };
 
                 const buscarUbicacionOsm = async () => {
@@ -320,6 +385,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             mensaje: "✅ Ubicación actualizada desde OpenStreetMap (Nominatim).",
                             tipo: "exito"
                         };
+                        await obtenerClimaOsm(lat, lon);
                     } catch (error) {
                         console.error("Error al consultar OpenStreetMap:", error);
                         estadoOsm.value = {
@@ -523,7 +589,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 };
 
                 const procesarSolicitud = async () => {
-                    // Validación estricta: solo usuario adoptante autenticado puede enviar solicitud
                     if (!usuarioActual.value) {
                         alertaSolicitud.value = {
                             mensaje: "🔒 Acción bloqueada: Debes iniciar sesión como Usuario Adoptante antes de enviar una solicitud de adopción.",
@@ -630,6 +695,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     cargandoOsm,
                     estadoOsm,
                     datosOsm,
+                    climaOsm,
                     urlMapaOsmEmbed,
                     urlOpenStreetMapExterna,
                     buscarUbicacionOsm,
@@ -814,7 +880,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     longitud: -99.0136
                 });
 
-                // Estado OpenStreetMap para ubicación de la mascota al publicar
                 const consultaOsmCentro = ref("Tláhuac, Ciudad de México, México");
                 const cargandoOsmCentro = ref(false);
                 const estadoOsmCentro = ref({ mensaje: "", tipo: "" });
@@ -893,7 +958,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
                 };
 
-                // Carga ÚNICAMENTE las mascotas publicadas por el centro de la sesión activa
                 const obtenerMascotasServidor = async () => {
                     if (!usuarioActual.value || usuarioActual.value.rol !== "centro") {
                         listaMascotas.value = [];
@@ -920,7 +984,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
                 };
 
-                // Carga únicamente las solicitudes asociadas a las mascotas de este centro
                 const obtenerSolicitudes = async () => {
                     if (!usuarioActual.value || usuarioActual.value.rol !== "centro") {
                         listaSolicitudes.value = [];
@@ -955,16 +1018,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 const procesarArchivoImagen = (event) => {
                     const archivo = event.target.files[0];
-                    if (!archivo) return;
+                    if (!archivo) {
+                        nuevaMascota.value.imagenUrl = "";
+                        return;
+                    }
 
                     if (!archivo.type.startsWith("image/")) {
                         alertaCentro.value = { mensaje: "⚠️ Por favor selecciona un archivo de imagen válido.", tipo: "error" };
+                        nuevaMascota.value.imagenUrl = "";
                         event.target.value = "";
                         return;
                     }
 
                     if (archivo.size > 2 * 1024 * 1024) {
                         alertaCentro.value = { mensaje: "⚠️ La imagen supera los 2 MB. Elige una más ligera.", tipo: "error" };
+                        nuevaMascota.value.imagenUrl = "";
                         event.target.value = "";
                         return;
                     }
@@ -991,7 +1059,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 };
 
                 const publicarMascota = async () => {
-                    // Validación estricta: solo centros veterinarios pueden publicar
                     if (!usuarioActual.value || usuarioActual.value.rol !== "centro") {
                         alertaCentro.value = {
                             mensaje: "⛔ Solo los Centros Veterinarios con sesión activa pueden publicar nuevas mascotas.",
@@ -1011,11 +1078,10 @@ document.addEventListener("DOMContentLoaded", () => {
                         contieneCaracteresProhibidos(nuevaMascota.value.nombre) ||
                         contieneCaracteresProhibidos(nuevaMascota.value.raza) ||
                         contieneCaracteresProhibidos(nuevaMascota.value.descripcion) ||
-                        contieneCaracteresProhibidos(nuevaMascota.value.ubicacion) ||
                         (imgLimpia && !esImagenSegura(imgLimpia))
                     ) {
                         alertaCentro.value = {
-                            mensaje: "⚠️ Publicación bloqueada: Los campos, la ubicación o la firma hexadecimal de la imagen no son válidos.",
+                            mensaje: "⚠️ Publicación bloqueada: Los campos o la firma hexadecimal de la imagen no son válidos.",
                             tipo: "error"
                         };
                         return;

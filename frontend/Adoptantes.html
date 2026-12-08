@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -46,7 +47,7 @@
                 </button>
             </div>
 
-            <div v-else style="background: #fff3cd; border: 1px solid #ffeeba; padding: 10px 18px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <div v-else style="background: #fff3cd; border: 1px solid #ffeeba; padding: 10px 18px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap', gap: '8px' }">
                 <span style="color: #856404; font-weight: 700; font-size: 0.92rem;">
                     ℹ️ Estás navegando como invitado. Para generar una solicitud de adopción debes iniciar sesión como Adoptante.
                 </span>
@@ -206,7 +207,10 @@
 
                 <!-- Ficha informativa dinámica -->
                 <div class="ficha" v-if="mascotaSeleccionada">
-                    <div class="foto" aria-hidden="true">{{ mascotaSeleccionada.emoji }}</div>
+                    <div class="foto" aria-hidden="true" style="overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                        <img v-if="mascotaSeleccionada.imagenUrl" :src="mascotaSeleccionada.imagenUrl" alt="Foto mascota" style="width: 100%; height: 100%; object-fit: cover;" @error="mascotaSeleccionada.imagenUrl = ''">
+                        <span v-else>{{ mascotaSeleccionada.emoji }}</span>
+                    </div>
                     <div>
                         <h3>Adoptando a {{ mascotaSeleccionada.nombre }}</h3>
                         <span :class="['estado', mascotaSeleccionada.estado]">{{ capitalizar(mascotaSeleccionada.estado) }}</span>
@@ -275,11 +279,11 @@
                 </form>
             </div>
 
-            <!-- UBICACIÓN DE CENTROS CON OPENSTREETMAP -->
+            <!-- UBICACIÓN DE CENTROS CON OPENSTREETMAP Y CLIMA CON OPEN-METEO -->
             <div class="tarjeta-form" style="margin-top: 28px;">
-                <h3>🗺️ Ubicación de Centros de Adopción (OpenStreetMap)</h3>
+                <h3>🗺️ Ubicación de Centros de Adopción (OpenStreetMap) y Clima (Open-Meteo)</h3>
                 <p style="margin-bottom: 12px;">
-                    Consulta la ubicación en OpenStreetMap y verifica coordenadas mediante Nominatim antes de acudir al centro:
+                    Consulta la ubicación en OpenStreetMap, verifica coordenadas mediante Nominatim y revisa el clima actual con Open-Meteo antes de acudir al centro:
                 </p>
 
                 <div class="fila" style="align-items: end; margin-bottom: 12px;">
@@ -323,6 +327,17 @@
                     <a :href="urlOpenStreetMapExterna" target="_blank" rel="noopener noreferrer" class="boton secundario">
                         Ver en OpenStreetMap ↗
                     </a>
+                </div>
+
+                <!-- Microservicio Open-Meteo: Clima actual en las coordenadas consultadas -->
+                <div style="background: var(--suave); border: 1px solid var(--borde); border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; font-size: 0.95rem;">
+                    <span v-if="climaOsm.cargando">🌤️ Consultando clima actual en Open-Meteo...</span>
+                    <span v-else-if="climaOsm.error" style="color: #721c24; font-weight: 700;">{{ climaOsm.error }}</span>
+                    <span v-else-if="climaOsm.temperatura !== null">
+                        <strong>Clima actual en la ubicación (Open-Meteo):</strong> {{ climaOsm.descripcion }} ·
+                        <strong>{{ climaOsm.temperatura }} °C</strong> ·
+                        Viento: {{ climaOsm.viento }} km/h
+                    </span>
                 </div>
 
                 <div style="width: 100%; height: 320px; border-radius: 10px; overflow: hidden; border: 1px solid var(--borde);">
